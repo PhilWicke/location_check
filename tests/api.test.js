@@ -45,3 +45,34 @@ test('non-2xx responses throw', async () => {
   const f = stubFetch([['/routed-foot/', {}, 503]]);
   await assert.rejects(osrmMinutes('foot', { lat: 52.5, lon: 13.3 }, DESTINATIONS.hbf, f), /503/);
 });
+
+import { plausibleMatch } from '../src/api.js';
+
+test('plausibleMatch accepts real matches and rejects fuzzy nonsense', () => {
+  assert.equal(plausibleMatch('Karl-Marx-Str. 100, 12043 Berlin', 'Karl-Marx-Straße 100, Berlin-Neukölln'), true);
+  assert.equal(plausibleMatch('Pariser Platz 1', 'Pariser Platz 1, Berlin-Mitte'), true);
+  assert.equal(plausibleMatch('Kurfuerstendamm 26', 'Kurfürstendamm 26, Berlin-Charlottenburg'), true);
+  assert.equal(plausibleMatch('Straße des 17. Juni 135', 'Straße des 17. Juni 135, Berlin-Tiergarten'), true);
+  assert.equal(plausibleMatch('asdfghjkl qwertz', 'Erich-Weinert-Straße, Basdorf'), false);
+});
+
+test('geocode rejects an implausible match and passes on the closest guess', async () => {
+  const f = stubFetch([['/locations', [{ type: 'location', address: 'Erich-Weinert-Straße, Basdorf', latitude: 52.7, longitude: 13.4 }]]]);
+  await assert.rejects(geocode('asdfghjkl qwertz', f), e => e instanceof NotFoundError && e.closest === 'Erich-Weinert-Straße, Basdorf');
+});
+
+test('a 502 is retried once, then succeeds', async () => {
+  let n = 0;
+  const f = async () => (++n === 1
+    ? { ok: false, status: 502, json: async () => ({}) }
+    : { ok: true, status: 200, json: async () => ({ code: 'Ok', routes: [{ duration: 120 }] }) });
+  assert.equal(await osrmMinutes('bike', { lat: 52.5, lon: 13.3 }, DESTINATIONS.hbf, f), 2);
+  assert.equal(n, 2);
+});
+
+test('a 503 that persists fails after one retry', async () => {
+  let n = 0;
+  const f = async () => { n++; return { ok: false, status: 503, json: async () => ({}) }; };
+  await assert.rejects(osrmMinutes('bike', { lat: 52.5, lon: 13.3 }, DESTINATIONS.hbf, f), /503/);
+  assert.equal(n, 2);
+});

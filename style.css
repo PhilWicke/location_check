@@ -1,0 +1,262 @@
+@font-face {
+  font-family: 'Barlow';
+  src: url('fonts/barlow-latin-400-normal.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Barlow';
+  src: url('fonts/barlow-latin-600-normal.woff2') format('woff2');
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Barlow Semi Condensed';
+  src: url('fonts/barlow-semi-condensed-latin-600-normal.woff2') format('woff2');
+  font-weight: 600;
+  font-display: swap;
+}
+
+:root {
+  --chalk: #E9ECE8;      /* page */
+  --housing: #22302A;    /* signal housings, text */
+  --muted: #59655F;
+  --rule: #C6CDC9;
+  --plate: #FFFFFF;      /* street-name sign */
+  --lamp-off: #3A4943;
+  --red: #F2392D;
+  --amber: #FFB300;
+  --green: #14CC73;
+  --focus: #1F6FD1;
+  --display: 'Barlow Semi Condensed', 'Barlow', system-ui, sans-serif;
+  --text: 'Barlow', system-ui, sans-serif;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --chalk: #161D1A;
+    --housing: #DCE3DF;
+    --muted: #9AA7A1;
+    --rule: #34403B;
+    --plate: #F1F3F1;
+    --lamp-off: #2C3833;
+    --focus: #7FB2FF;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--chalk);
+  color: var(--housing);
+  font: 400 1.0625rem/1.5 var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+
+main, .credits {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 0 1.25rem;
+}
+
+main { padding-top: clamp(2rem, 6vw, 4.5rem); }
+
+a { color: inherit; text-underline-offset: 0.18em; }
+a:focus-visible, button:focus-visible, input:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+/* Intro */
+.intro h1 {
+  font: 600 clamp(2.4rem, 7vw, 3.4rem)/1 var(--display);
+  letter-spacing: -0.015em;
+  margin: 0 0 0.6rem;
+}
+.intro p { margin: 0; max-width: 36rem; color: var(--muted); }
+
+/* Address form: a white street-name plate */
+.check {
+  display: flex;
+  gap: 0.75rem;
+  margin-top: 2rem;
+}
+.sign {
+  flex: 1;
+  min-width: 0;
+  font: 600 1.35rem/1.2 var(--display);
+  color: #1B1B1B;
+  background: var(--plate);
+  border: 0;
+  border-radius: 6px;
+  /* inner frame line, like the black border on a Berlin street sign */
+  box-shadow: inset 0 0 0 3px var(--plate), inset 0 0 0 5px #1B1B1B;
+  padding: 0.8rem 1rem;
+}
+.sign::placeholder { color: #8A928E; font-weight: 400; font-family: var(--text); }
+.check button {
+  font: 600 1.15rem/1 var(--display);
+  padding: 0 1.5rem;
+  border: 0;
+  border-radius: 6px;
+  background: var(--housing);
+  color: var(--chalk);
+  cursor: pointer;
+}
+.check button:disabled { opacity: 0.6; cursor: progress; }
+
+.status {
+  min-height: 1.5em;
+  margin: 0.75rem 0 0;
+  color: var(--muted);
+}
+.status[data-kind="error"] { color: var(--housing); font-weight: 600; }
+.status button {
+  font: 600 1rem/1.2 var(--text);
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+  cursor: pointer;
+}
+
+/* Signals: housings stand on one baseline, captions start on one line */
+.signals {
+  --lamp-l: 56px;
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 0.85fr;
+  align-items: start;
+  gap: 1.5rem;
+  margin: 2.5rem 0 1rem;
+}
+.signal {
+  --lamp: var(--lamp-l);
+  margin: 0;
+  display: grid;
+  grid-template-rows: calc(var(--lamp-l) * 3.92) auto;
+}
+.signal[data-size="m"] { --lamp: calc(var(--lamp-l) * 0.75); }
+.signal[data-size="s"] { --lamp: calc(var(--lamp-l) * 0.56); }
+.signal .housing { align-self: end; justify-self: start; }
+
+.housing {
+  display: inline-flex;
+  flex-direction: column;
+  gap: calc(var(--lamp) * 0.22);
+  padding: calc(var(--lamp) * 0.24);
+  background: #22302A;
+  border-radius: calc(var(--lamp) * 0.3);
+}
+@media (prefers-color-scheme: dark) {
+  .housing { background: #0D1210; box-shadow: 0 0 0 1px #34403B; }
+}
+
+.lamp {
+  width: var(--lamp);
+  height: var(--lamp);
+  border-radius: 50%;
+  background: var(--lamp-off);
+  box-shadow: inset 0 calc(var(--lamp) * -0.08) 0 rgba(0, 0, 0, 0.25);
+  transition: background-color 180ms ease-out, box-shadow 180ms ease-out;
+}
+.red { --c: var(--red); }
+.amber { --c: var(--amber); }
+.green { --c: var(--green); }
+.signal[data-state="red"] .red,
+.signal[data-state="yellow"] .amber,
+.signal[data-state="green"] .green {
+  background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--c) 45%, white) 0%, var(--c) 45%, color-mix(in srgb, var(--c) 85%, black) 100%);
+  box-shadow: 0 0 calc(var(--lamp) * 0.5) color-mix(in srgb, var(--c) 60%, transparent);
+}
+
+/* While checking: amber blinks, like a signal that is out of service */
+.signal[data-state="checking"] .amber { animation: blink 1s steps(1, end) infinite; }
+@keyframes blink { 0% { background: var(--amber); } 50% { background: var(--lamp-off); } }
+@media (prefers-reduced-motion: reduce) {
+  .lamp { transition: none; }
+  .signal[data-state="checking"] .amber { animation: none; background: color-mix(in srgb, var(--amber) 55%, var(--lamp-off)); }
+}
+
+.signal figcaption {
+  display: flex;
+  flex-direction: column;
+  margin-top: 0.9rem;
+}
+.dest { font: 600 1.05rem/1.2 var(--display); }
+.delta {
+  font: 600 1.7rem/1.1 var(--display);
+  font-variant-numeric: tabular-nums;
+  margin-top: 0.15rem;
+}
+.signal[data-size="m"] .delta { font-size: 1.45rem; }
+.signal[data-size="s"] .delta { font-size: 1.25rem; }
+.delta:empty::before { content: '–'; color: var(--muted); }
+.verdict { font-weight: 600; }
+.basis { color: var(--muted); font-size: 0.9rem; line-height: 1.35; margin-top: 0.2rem; }
+
+/* Details */
+.details { margin-top: 2.5rem; }
+.details h2 {
+  font: 600 1.35rem/1.2 var(--display);
+  margin: 2.25rem 0 0.25rem;
+}
+.details .sub { margin: 0 0 0.75rem; color: var(--muted); font-size: 0.95rem; }
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+th, td {
+  text-align: left;
+  padding: 0.5rem 0.75rem 0.5rem 0;
+  border-bottom: 1px solid var(--rule);
+  vertical-align: baseline;
+}
+thead th { font-weight: 400; color: var(--muted); font-size: 0.9rem; }
+tbody th { font-weight: 600; }
+td.num, th.num { text-align: right; }
+td.link { text-align: right; padding-right: 0; white-space: nowrap; }
+
+.period-head th {
+  padding-top: 1.1rem;
+  font-weight: 400;
+  color: var(--muted);
+  font-size: 0.9rem;
+  border-bottom: 0;
+}
+.route { display: block; color: var(--muted); font-size: 0.875rem; font-weight: 400; }
+.est { cursor: help; text-decoration: underline dotted; text-underline-offset: 0.2em; }
+
+.errors { margin: 1.5rem 0 0; padding: 0; list-style: none; color: var(--muted); font-size: 0.9rem; }
+.errors:empty { display: none; }
+
+.credits {
+  margin-top: 4rem;
+  padding-bottom: 3rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.credits p { margin: 0.4rem 0; max-width: 40rem; }
+
+@media (max-width: 640px) {
+  .check { flex-direction: column; }
+  .check button { padding: 0.85rem; }
+  .signals { --lamp-l: 40px; gap: 0.9rem; grid-template-columns: 1.15fr 1fr 0.9fr; }
+  .delta .vs, td.link .long { display: none; }
+  td.num { white-space: nowrap; }
+  .delta { font-size: 1.35rem; }
+  .signal[data-size="m"] .delta { font-size: 1.2rem; }
+  .signal[data-size="s"] .delta { font-size: 1.1rem; }
+  .basis { font-size: 0.8rem; }
+  th, td { padding-right: 0.5rem; }
+}

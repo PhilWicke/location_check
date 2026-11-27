@@ -1,15 +1,37 @@
 import { ENDPOINTS, TIMEOUT_MS } from './config.js';
 
 export class NotFoundError extends Error {
-  constructor(message) {
+  constructor(message, closest = null) {
     super(message);
     this.name = 'NotFoundError';
+    this.closest = closest; // the geocoder's best guess, if it had one
   }
 }
 
-async function getJson(url, fetchFn) {
+const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .replace(/ß/g, 'ss').replace(/ae/g, 'a').replace(/oe/g, 'o').replace(/ue/g, 'u');
+const GENERIC = new Set(['berlin', 'strasse', 'platz', 'allee', 'damm', 'chaussee', 'ufer']);
+
+/** Does the matched address share at least one real word (first 4 letters) with the query? */
+export function plausibleMatch(query, address) {
+  const words = (norm(query).match(/[a-z]{4,}/g) ?? []).filter(w => !GENERIC.has(w));
+  if (!words.length) return true;
+  const target = norm(address);
+  return words.some(w => target.includes(w.slice(0, 4)));
+}
+
+const RETRY_STATUS = new Set([429, 502, 503, 504]);
+
+/** GET JSON with a timeout; one retry after a short pause when the free services hiccup. */
+async function getJson(url, fetchFn, retries = 1) {
   const res = await fetchFn(url, { signal: AbortSignal.timeout(TIMEOUT_MS) });
-  if (!res.ok) throw new Error(`service answered ${res.status}`);
+  if (!res.ok) {
+    if (retries > 0 && RETRY_STATUS.has(res.status)) {
+      await new Promise(r => setTimeout(r, 600));
+      return getJson(url, fetchFn, retries - 1);
+    }
+    throw new Error(`service answered ${res.status}`);
+  }
   return res.json();
 }
 
@@ -19,7 +41,9 @@ export async function geocode(query, fetchFn = fetch) {
   const hits = await getJson(`${ENDPOINTS.bvg}/locations?${q}`, fetchFn);
   const hit = Array.isArray(hits) ? hits.find(h => h.latitude != null && h.longitude != null) : null;
   if (!hit) throw new NotFoundError(`No address found for "${query}"`);
-  return { address: hit.address ?? hit.name, lat: hit.latitude, lon: hit.longitude };
+  const address = hit.address ?? hit.name;
+  if (!plausibleMatch(query, address)) throw new NotFoundError(`No address found for "${query}"`, address);
+  return { address, lat: hit.latitude, lon: hit.longitude };
 }
 
 const start = l => l.departure ?? l.plannedDeparture;

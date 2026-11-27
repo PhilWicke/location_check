@@ -10,3 +10,14 @@ test('latestOnly marks the older call stale', async () => {
   assert.deepEqual(await b, { stale: false, value: 'new' });
   assert.deepEqual(await a, { stale: true, value: 'old' });
 });
+
+import { createRunGuard } from '../src/latest.js';
+
+test('createRunGuard: only the newest run is current', () => {
+  const g = createRunGuard();
+  const a = g.start();
+  assert.equal(g.isCurrent(a), true);
+  const b = g.start();
+  assert.equal(g.isCurrent(a), false);
+  assert.equal(g.isCurrent(b), true);
+});

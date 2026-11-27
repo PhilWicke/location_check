@@ -7,3 +7,9 @@ export function latestOnly(fn) {
     return { stale: id !== counter, value };
   };
 }
+
+/** For multi-step work: start() returns an id; isCurrent(id) is false once a newer run started. */
+export function createRunGuard() {
+  let current = 0;
+  return { start: () => ++current, isCurrent: id => id === current };
+}

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Location Checker</title>
+  <meta name="description" content="Compare a Berlin address with the current home: travel time to work, to Berlin Hauptbahnhof and door to door to Cottbus.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 32'%3E%3Crect width='16' height='32' rx='4' fill='%2322302A'/%3E%3Ccircle cx='8' cy='7' r='4' fill='%23E5352B'/%3E%3Ccircle cx='8' cy='16' r='4' fill='%23F5A800'/%3E%3Ccircle cx='8' cy='25' r='4' fill='%2319A25A'/%3E%3C/svg%3E">
+  <link rel="preload" href="fonts/barlow-semi-condensed-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="src/app.js"></script>
+</head>
+<body>
+  <main>
+    <header class="intro">
+      <h1>Location Checker</h1>
+      <p>Type a Berlin address to see whether it is as well connected as the current home: to work, to Berlin Hauptbahnhof, and door to door to Cottbus.</p>
+    </header>
+
+    <form id="check" class="check" autocomplete="off">
+      <label for="address" class="visually-hidden">Address in Berlin</label>
+      <input id="address" name="address" class="sign" type="text" required spellcheck="false"
+             placeholder="Wiener Str. 10, 10999 Berlin">
+      <button type="submit" id="submit">Check</button>
+    </form>
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+
+    <section class="signals" aria-label="Results">
+      <figure class="signal" id="signal-work" data-size="l" data-state="off">
+        <div class="housing" aria-hidden="true"><span class="lamp red"></span><span class="lamp amber"></span><span class="lamp green"></span></div>
+        <figcaption>
+          <span class="dest">Work</span>
+          <span class="delta"></span>
+          <span class="verdict"></span>
+          <span class="basis"></span>
+        </figcaption>
+      </figure>
+      <figure class="signal" id="signal-hbf" data-size="m" data-state="off">
+        <div class="housing" aria-hidden="true"><span class="lamp red"></span><span class="lamp amber"></span><span class="lamp green"></span></div>
+        <figcaption>
+          <span class="dest">Berlin Hbf</span>
+          <span class="delta"></span>
+          <span class="verdict"></span>
+          <span class="basis"></span>
+        </figcaption>
+      </figure>
+      <figure class="signal" id="signal-cottbus" data-size="s" data-state="off">
+        <div class="housing" aria-hidden="true"><span class="lamp red"></span><span class="lamp amber"></span><span class="lamp green"></span></div>
+        <figcaption>
+          <span class="dest">Cottbus Hbf</span>
+          <span class="delta"></span>
+          <span class="verdict"></span>
+          <span class="basis"></span>
+        </figcaption>
+      </figure>
+    </section>
+
+    <section id="details" class="details" hidden>
+      <div id="detail-work"></div>
+      <div id="detail-hbf"></div>
+      <div id="detail-cottbus"></div>
+      <ul id="errors" class="errors"></ul>
+    </section>
+  </main>
+
+  <footer class="credits">
+    <p>Public transport and Cottbus trips use the VBB timetable through <a href="https://v6.bvg.transport.rest">transport.rest</a>. Bike and walking routes come from OpenStreetMap data (&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>), routed by <a href="https://routing.openstreetmap.de/about.html">FOSSGIS</a>.</p>
+    <p id="measured"></p>
+    <p>Times can differ from Google Maps by a few minutes. <a href="https://github.com/PhilWicke/location_checker">Source on GitHub</a>.</p>
+  </footer>
+</body>
+</html>

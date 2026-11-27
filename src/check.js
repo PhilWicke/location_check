@@ -14,6 +14,11 @@ const MODES = [
  */
 export async function checkAddress(query, { fetchFn = fetch, now = new Date() } = {}) {
   const place = await geocode(query, fetchFn);
+  return checkPlace(place, { fetchFn, now });
+}
+
+/** Travel times from an already geocoded place to work and Berlin Hbf. */
+export async function checkPlace(place, { fetchFn = fetch, now = new Date() } = {}) {
   const departure = nextWeekdayDeparture(now);
   const dests = [DESTINATIONS.work, DESTINATIONS.hbf];
 
