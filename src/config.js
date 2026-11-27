@@ -53,6 +53,14 @@ export const COTTBUS = {
   // (an RE7 ride to Königs Wusterhausen followed by the RE2 is fine).
   luebben: { stopId: '900261512', busMinutes: 70, results: 6, excludeLines: ['RE7', 'RE20'] },
   minCoverage: 0.75, // share of the remaining days that must have answered before the light is lit
+  window: { from: '2026-11-27', to: '2027-07-31' },
+  // Periods that differ from the year-long Lübbenau–Cottbus closure, drawn as bands on the timeline.
+  periods: [
+    { from: '2026-12-13', to: '2026-12-23', kind: 'extended' },
+    { from: '2027-01-08', to: '2027-01-15', kind: 'extended' },
+    { from: '2027-02-18', to: '2027-03-09', kind: 'tunnel' },
+    { from: '2027-04-19', to: '2027-07-09', kind: 'gruenau' },
+  ],
   samples: [
     { date: '2026-12-01', days: 16, note: STADTBAHN },
     { date: '2026-12-15', days: 11, note: EXTENDED, override: 'luebben' },
