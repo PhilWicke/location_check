@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Location Checker</title>
   <meta name="description" content="Compare a Berlin address with the current home: travel time to work, to Berlin Hauptbahnhof and door to door to Cottbus.">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 32'%3E%3Crect width='16' height='32' rx='4' fill='%2322302A'/%3E%3Ccircle cx='8' cy='7' r='4' fill='%23E5352B'/%3E%3Ccircle cx='8' cy='16' r='4' fill='%23F5A800'/%3E%3Ccircle cx='8' cy='25' r='4' fill='%2319A25A'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 32'%3E%3Ccircle cx='6' cy='6' r='5' fill='%23e04e2c'/%3E%3Ccircle cx='6' cy='16' r='5' fill='%23f0a500'/%3E%3Ccircle cx='6' cy='26' r='5' fill='%230a9f9a'/%3E%3C/svg%3E">
   <link rel="preload" href="fonts/barlow-semi-condensed-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
   <script type="module" src="src/app.js"></script>
@@ -14,53 +14,72 @@
   <main>
     <header class="intro">
       <h1>Location Checker</h1>
-      <p>Type a Berlin address to see whether it is as well connected as the current home: to work, to Berlin Hauptbahnhof, and door to door to Cottbus.</p>
+      <p>Is a new Berlin address as well connected as the current home? Type it in to compare the trip to work, to Berlin Hauptbahnhof and, door to door, to Cottbus.</p>
     </header>
 
     <form id="check" class="check" autocomplete="off">
       <label for="address" class="visually-hidden">Address in Berlin</label>
       <input id="address" name="address" class="sign" type="text" required spellcheck="false"
              placeholder="Wiener Str. 10, 10999 Berlin">
-      <button type="submit" id="submit">Check</button>
+      <button type="submit">Check</button>
     </form>
     <p id="status" class="status" role="status" aria-live="polite"></p>
+    <p id="summary" class="summary" aria-live="polite"></p>
 
-    <section class="signals" aria-label="Results">
-      <figure class="signal" id="signal-work" data-size="l" data-state="off">
-        <div class="housing" aria-hidden="true"><span class="lamp red"></span><span class="lamp amber"></span><span class="lamp green"></span></div>
-        <figcaption>
-          <span class="dest">Work</span>
-          <span class="delta"></span>
-          <span class="verdict"></span>
-          <span class="basis"></span>
-        </figcaption>
-      </figure>
-      <figure class="signal" id="signal-hbf" data-size="m" data-state="off">
-        <div class="housing" aria-hidden="true"><span class="lamp red"></span><span class="lamp amber"></span><span class="lamp green"></span></div>
-        <figcaption>
-          <span class="dest">Berlin Hbf</span>
-          <span class="delta"></span>
-          <span class="verdict"></span>
-          <span class="basis"></span>
-        </figcaption>
-      </figure>
-      <figure class="signal" id="signal-cottbus" data-size="s" data-state="off">
-        <div class="housing" aria-hidden="true"><span class="lamp red"></span><span class="lamp amber"></span><span class="lamp green"></span></div>
-        <figcaption>
-          <span class="dest">Cottbus Hbf</span>
-          <span class="delta"></span>
-          <span class="verdict"></span>
-          <span class="basis"></span>
-        </figcaption>
-      </figure>
+    <section class="dest" id="dest-work" data-weight="1" data-state="off" aria-labelledby="h-work">
+      <div class="head">
+        <span class="sig" aria-hidden="true"><i class="r"></i><i class="a"></i><i class="g"></i></span>
+        <h2 id="h-work">Work</h2>
+        <p class="figure"><span class="now">–</span><span class="vs"></span></p>
+        <p class="verdict"></p>
+      </div>
+      <div class="ruler-slot"></div>
+      <p class="basis"></p>
+      <ul class="modes"></ul>
     </section>
 
-    <section id="details" class="details" hidden>
-      <div id="detail-work"></div>
-      <div id="detail-hbf"></div>
-      <div id="detail-cottbus"></div>
-      <ul id="errors" class="errors"></ul>
+    <section class="dest" id="dest-hbf" data-weight="2" data-state="off" aria-labelledby="h-hbf">
+      <div class="head">
+        <span class="sig" aria-hidden="true"><i class="r"></i><i class="a"></i><i class="g"></i></span>
+        <h2 id="h-hbf">Berlin Hbf</h2>
+        <p class="figure"><span class="now">–</span><span class="vs"></span></p>
+        <p class="verdict"></p>
+      </div>
+      <div class="ruler-slot"></div>
+      <p class="basis"></p>
+      <ul class="modes"></ul>
     </section>
+
+    <section class="dest" id="dest-cottbus" data-weight="3" data-state="off" aria-labelledby="h-cottbus">
+      <div class="head">
+        <span class="sig" aria-hidden="true"><i class="r"></i><i class="a"></i><i class="g"></i></span>
+        <h2 id="h-cottbus">Cottbus Hbf</h2>
+        <p class="figure"><span class="now">–</span><span class="vs"></span></p>
+        <p class="verdict"></p>
+      </div>
+      <div class="ruler-slot"></div>
+      <p class="basis"></p>
+      <div class="timeline-block" hidden>
+        <ul class="legend">
+          <li><span class="key key-new"></span>New address</li>
+          <li><span class="key key-ref"></span>Current home</li>
+          <li><span class="key key-extended"></span>Extended closure: no train past BER or Lübben, bus onwards (≈ estimated)</li>
+          <li><span class="key key-tunnel"></span>Single-track running Hbf–Südkreuz</li>
+          <li><span class="key key-gruenau"></span>Grünauer Kreuz works: RE2 and RE7 affected, details not in the timetable yet</li>
+        </ul>
+        <div class="timeline-wrap">
+          <div class="timeline-slot"></div>
+          <div class="tip" hidden></div>
+        </div>
+        <p class="note">From 13 December the line Lübbenau–Cottbus is closed for a year, which is why every trip gets longer after the first week. That closure is already in the timetable; the shaded periods come on top.</p>
+        <details>
+          <summary>Show as table</summary>
+          <div class="table-slot"></div>
+        </details>
+      </div>
+    </section>
+
+    <ul id="errors" class="errors"></ul>
   </main>
 
   <footer class="credits">
