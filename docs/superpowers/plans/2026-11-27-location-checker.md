@@ -14,7 +14,7 @@
 
 - The home address never appears in any committed file, commit message or the page. It lives only in `home.local.txt` (gitignored). `reference.js` holds whole minutes only.
 - No API keys, accounts or paid services.
-- Work: coords 52.504, 13.340. Hbf: stop `900003201`, coords 52.525607, 13.369072.
+- Work: coords 52.504, 13.340 (the street address is not kept in the repository). Hbf: stop `900003201`, coords 52.525607, 13.369072.
 - Transit departure: next weekday (Mon to Fri) strictly after today's Berlin date, 08:30 Europe/Berlin.
 - Thresholds: work green ≤ +3, yellow ≤ +10, red > +10; Hbf green ≤ +5, yellow ≤ +15, red > +15 (minutes vs today).
 - Commute = faster of transit and bike; walking is shown, never drives a light.
@@ -41,7 +41,7 @@
 
 **Interfaces:**
 - Produces:
-  - `config.js`: `export const DESTINATIONS = { work: {id:'work', label:'Work', lat, lon, mapsQuery: '52.504,13.340', address: 'Work'}, hbf: {id:'hbf', label:'Berlin Hbf', lat, lon, stopId:'900003201', mapsQuery:'Berlin Hauptbahnhof'} }`, `export const THRESHOLDS = { work:{green:3, yellow:10}, hbf:{green:5, yellow:15} }`, `export const ENDPOINTS = { bvg:'https://v6.bvg.transport.rest', osrm:'https://routing.openstreetmap.de' }`, `export const TIMEOUT_MS = 15000`.
+  - `config.js`: `export const DESTINATIONS = { work: {id:'work', label:'Work', lat, lon, mapsQuery:'52.504,13.340', address:'Work'}, hbf: {id:'hbf', label:'Berlin Hbf', lat, lon, stopId:'900003201', mapsQuery:'Berlin Hauptbahnhof'} }`, `export const THRESHOLDS = { work:{green:3, yellow:10}, hbf:{green:5, yellow:15} }`, `export const ENDPOINTS = { bvg:'https://v6.bvg.transport.rest', osrm:'https://routing.openstreetmap.de' }`, `export const TIMEOUT_MS = 15000`.
   - `time.js`: `nextWeekdayDeparture(now: Date): string` → e.g. `"2026-11-30T08:30:00+01:00"`.
   - `lights.js`: `lightFor(deltaMin: number, t: {green, yellow}): 'green'|'yellow'|'red'`; `commute(now: {transit?:number|null, bike?:number|null}, ref: {transit:number, bike:number}): {newMin, refMin, deltaMin, basis:'best'|'transit'|'bike'} | null`.
   - `latest.js`: `latestOnly(fn) → wrapped` where `wrapped(...args)` resolves to `{stale: boolean, value}`; a call is stale if another call started after it.
@@ -106,7 +106,7 @@ test('latestOnly marks the older call stale', async () => {
   - every fetch passes `signal: AbortSignal.timeout(TIMEOUT_MS)` and throws on non-2xx.
 
 - [ ] **Step 1: Write failing tests** with a stub `fetchFn` that routes by URL substring and returns canned JSON:
-  - `geocode returns the first address hit` → `{address: 'Unter den Linden 6, Berlin-Mitte', lat: 52.517689, lon: 13.393557}`.
+  - `geocode returns the first address hit` → `{address:'Unter den Linden 6, Berlin-Mitte', lat:52.517689, lon:13.393557}`.
   - `geocode throws NotFound on empty result` → `assert.rejects(..., NotFoundError)`.
   - `journeyMinutes picks the shortest journey`: journeys `[08:30→09:05, 08:34→09:02]` → `28`; uses `plannedDeparture` when `departure` is null; `[]` → `null`.
   - `osrmMinutes rounds seconds` (`duration: 590.9` → `10`).

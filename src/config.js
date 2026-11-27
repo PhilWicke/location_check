@@ -7,8 +7,8 @@ export const DESTINATIONS = {
     label: 'Work',
     lat: 52.504,
     lon: 13.340,
-    address: 'Work',
-    mapsQuery: '52.504,13.340',
+    address: 'Work', // only a name: the work street address is deliberately not in this repository
+    mapsQuery: '52.504,13.340', // Google Maps destination, as coordinates
   },
   hbf: {
     id: 'hbf',
