@@ -76,3 +76,33 @@ test('a 503 that persists fails after one retry', async () => {
   await assert.rejects(osrmMinutes('bike', { lat: 52.5, lon: 13.3 }, DESTINATIONS.hbf, f), /503/);
   assert.equal(n, 2);
 });
+
+test('plausibleMatch rejects other cities, missing house numbers and district-only overlaps', () => {
+  assert.equal(plausibleMatch('Marienplatz 1, 80331 München', 'Marienplatz 1, Berlin-Lichterfelde'), false);
+  assert.equal(plausibleMatch('Hauptstr. 5', 'Hauptstraße, Ahrensdorf'), false);
+  assert.equal(plausibleMatch('Fakestraße 12, Kreuzberg', 'Oranienstraße 12, Berlin-Kreuzberg'), false);
+  assert.equal(plausibleMatch('Hauptstraße, Ahrensdorf', 'Hauptstraße, Ahrensdorf'), true);
+  assert.equal(plausibleMatch('Wiener Str. 10, 10999 Berlin', 'Wiener Straße 10, Berlin-Kreuzberg'), true);
+  assert.equal(plausibleMatch('Bahnhofstr. 1, 03046 Cottbus', 'Bahnhofstraße 1, Cottbus'), true);
+});
+
+test('journeyMinutes ignores journeys with a cancelled leg', () => {
+  const cancelled = { legs: [{ ...leg('2026-11-30T08:30:00+01:00', '2026-11-30T08:40:00+01:00'), cancelled: true }] };
+  const ok = { legs: [leg('2026-11-30T08:30:00+01:00', '2026-11-30T08:55:00+01:00')] };
+  assert.equal(journeyMinutes([cancelled, ok]), 25);
+});
+
+test('H9220 (no stops near the address) becomes a walking-distance message', async () => {
+  const { transitMinutes } = await import('../src/api.js');
+  const f = stubFetch([['/journeys', { hafasCode: 'H9220', message: 'H9220: Nearby to the given address stations could not be found.' }, 404]]);
+  await assert.rejects(transitMinutes({ lat: 52.5, lon: 13.3 }, DESTINATIONS.hbf, '2026-11-30T08:30:00+01:00', f), /walking distance/);
+});
+
+test('a persistent 429 ends in RateLimitError after one retry', async () => {
+  const { RETRY, RateLimitError } = await import('../src/api.js');
+  Object.assign(RETRY, { rateMs: 1, rateJitterMs: 0 });
+  let n = 0;
+  const f = async () => { n++; return { ok: false, status: 429, json: async () => ({}) }; };
+  await assert.rejects(osrmMinutes('bike', { lat: 52.5, lon: 13.3 }, DESTINATIONS.hbf, f), RateLimitError);
+  assert.equal(n, 2);
+});

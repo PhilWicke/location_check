@@ -1,4 +1,4 @@
-import { DESTINATIONS } from './config.js';
+import { DESTINATIONS, LOCAL_DEPARTURE } from './config.js';
 import { geocode, transitMinutes, osrmMinutes } from './api.js';
 import { nextWeekdayDeparture } from './time.js';
 
@@ -19,7 +19,7 @@ export async function checkAddress(query, { fetchFn = fetch, now = new Date() } 
 
 /** Travel times from an already geocoded place to work and Berlin Hbf. */
 export async function checkPlace(place, { fetchFn = fetch, now = new Date() } = {}) {
-  const departure = nextWeekdayDeparture(now);
+  const departure = nextWeekdayDeparture(now, LOCAL_DEPARTURE.time, LOCAL_DEPARTURE.notBefore);
   const dests = [DESTINATIONS.work, DESTINATIONS.hbf];
 
   const jobs = dests.flatMap(dest => MODES.map(([mode, label]) => ({

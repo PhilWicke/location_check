@@ -1,4 +1,4 @@
-import { geocode, NotFoundError } from './api.js';
+import { geocode, NotFoundError, RateLimitError } from './api.js';
 import { checkPlace } from './check.js';
 import { checkCottbus, compareCottbus } from './cottbus.js';
 import { commute, lightFor } from './lights.js';
@@ -9,13 +9,13 @@ import { REFERENCE } from '../reference.js';
 const $ = sel => document.querySelector(sel);
 const form = $('#check');
 const input = $('#address');
-const button = $('#submit');
 const statusEl = $('#status');
 const details = $('#details');
 const errorsEl = $('#errors');
 const guard = createRunGuard();
 
-const VERDICT = { green: 'As good or better', yellow: 'A bit further', red: 'Much further', none: 'No result' };
+const VERDICT = { green: 'About the same or better', yellow: 'A bit further', red: 'Much further', none: 'No result' };
+const RATE_LIMITED = 'The free timetable service only answers a few checks per minute. Wait a minute, then check again.';
 const MODES = [
   ['transit', 'Public transport', 'transit'],
   ['bike', 'Bike', 'bicycling'],
@@ -86,8 +86,13 @@ function renderLocal(result, place) {
 
 function renderCottbus(result, place) {
   const cmp = compareCottbus(result.samples, REFERENCE.cottbus);
-  if (!cmp) {
-    setSignal('cottbus', 'none', { basis: 'No Cottbus connections found for the coming months.' });
+  const answered = result.samples.filter(s => typeof s.minutes === 'number').length;
+  if (!result.samples.length) {
+    setSignal('cottbus', 'none', { basis: 'All sample dates (until end of July 2027) have passed.' });
+  } else if (!cmp) {
+    setSignal('cottbus', 'none', { basis: 'The Cottbus lookups failed. Try again in a minute.' });
+  } else if (cmp.coverage < COTTBUS.minCoverage) {
+    setSignal('cottbus', 'none', { basis: `Incomplete: only ${answered} of ${result.samples.length} dates answered. Try again in a minute.` });
   } else {
     setSignal('cottbus', lightFor(cmp.deltaMin, THRESHOLDS.cottbus), {
       delta: deltaText(cmp.deltaMin),
@@ -128,21 +133,17 @@ function renderCottbus(result, place) {
 }
 
 function renderErrors(list) {
-  errorsEl.innerHTML = list.map(e => `<li>${esc(e)}</li>`).join('');
+  // Rate-limit failures come in bunches; say it once.
+  const limited = list.some(e => e.includes('rate-limited'));
+  const rest = list.filter(e => !e.includes('rate-limited'));
+  errorsEl.innerHTML = [...(limited ? [RATE_LIMITED] : []), ...rest].map(e => `<li>${esc(e)}</li>`).join('');
 }
 
 async function run(query) {
+  // The button stays usable: a new check simply replaces the running one.
   const id = guard.start();
-  button.disabled = true;
-  button.textContent = 'Checking…';
   for (const s of ['work', 'hbf', 'cottbus']) setSignal(s, 'checking');
   setStatus('Looking up the address…');
-
-  const done = () => {
-    if (!guard.isCurrent(id)) return;
-    button.disabled = false;
-    button.textContent = 'Check';
-  };
 
   let place;
   try {
@@ -161,12 +162,13 @@ async function run(query) {
     } else {
       setStatus(err instanceof NotFoundError
         ? 'Couldn’t find that address in Berlin or Brandenburg. Try adding the postcode.'
+        : err instanceof RateLimitError ? RATE_LIMITED
         : `The timetable service didn’t answer (${err.message}). Try again in a minute.`, 'error');
     }
-    return done();
+    return;
   }
   if (!guard.isCurrent(id)) return;
-  setStatus(`Checked: ${place.address}`);
+  setStatus(`Checking: ${place.address}`);
   details.hidden = false;
   for (const el of ['#detail-work', '#detail-hbf', '#detail-cottbus']) $(el).innerHTML = '';
   renderErrors([]);
@@ -186,13 +188,13 @@ async function run(query) {
   });
   const settled = await Promise.allSettled([local, cottbus]);
   if (!guard.isCurrent(id)) return;
+  setStatus(`Checked: ${place.address}`);
   settled.forEach((s, i) => {
     if (s.status === 'rejected') {
       const ids = i === 0 ? ['work', 'hbf'] : ['cottbus'];
       for (const d of ids) setSignal(d, 'none', { basis: String(s.reason?.message ?? s.reason) });
     }
   });
-  done();
 }
 
 form.addEventListener('submit', e => {
@@ -202,4 +204,4 @@ form.addEventListener('submit', e => {
 });
 
 $('#measured').textContent =
-  `Today’s times were measured on ${new Date(`${REFERENCE.measured}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}: weekday 08:30 departure for work and Hbf, Cottbus from ${COTTBUS.departure}.`;
+  `Today’s times were measured on ${new Date(`${REFERENCE.measured}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}. Work and Hbf: next working day at 08:30 (2027 timetable). Cottbus: fastest trip from ${COTTBUS.departure} on each sample day.`;

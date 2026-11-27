@@ -48,9 +48,11 @@ const GRUENAU = 'Grünauer Kreuz closure: RE2/RE7 restrictions announced, detail
 export const COTTBUS = {
   departure: '06:30', // fastest connection leaving from this Berlin time
   results: 4,
-  // Extended closure model: planner trip to Lübben on the RE2 corridor + replacement bus.
-  // RE7 and RE20 don't reach Lübben during those weeks, so trips using them are dropped.
-  luebben: { stopId: '900261512', via: '900120003', busMinutes: 70, results: 6, excludeLines: ['RE7', 'RE20'] },
+  // Extended closure model: planner trip to Lübben + replacement bus.
+  // RE7 and RE20 don't reach Lübben during those weeks, so trips arriving on them are dropped
+  // (an RE7 ride to Königs Wusterhausen followed by the RE2 is fine).
+  luebben: { stopId: '900261512', busMinutes: 70, results: 6, excludeLines: ['RE7', 'RE20'] },
+  minCoverage: 0.75, // share of the remaining days that must have answered before the light is lit
   samples: [
     { date: '2026-12-01', days: 16, note: STADTBAHN },
     { date: '2026-12-15', days: 11, note: EXTENDED, override: 'luebben' },
@@ -72,6 +74,10 @@ export const COTTBUS = {
     { date: '2027-07-27', days: 11, note: MAIN },
   ],
 };
+
+// Work and Hbf: the next working day, but no earlier than the first weekday of the
+// 2027 timetable, so new checks and the stored reference use the same timetable.
+export const LOCAL_DEPARTURE = { time: '08:30', notBefore: '2026-12-14' };
 
 export const ENDPOINTS = {
   bvg: 'https://v6.bvg.transport.rest',

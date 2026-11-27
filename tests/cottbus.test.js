@@ -57,13 +57,17 @@ test('compareCottbus weights by days and ignores dates missing on either side', 
   ];
   const ref = { '2026-12-08': 80, '2027-01-12': 100, '2027-02-09': 90 };
   // new: (100*10 + 120*30)/40 = 115 ; ref: (80*10 + 100*30)/40 = 95
-  assert.deepEqual(compareCottbus(now, ref), { newAvg: 115, refAvg: 95, deltaMin: 20, n: 2 });
+  // coverage: 40 answered days out of 54 days that have a reference
+  assert.deepEqual(compareCottbus(now, ref), { newAvg: 115, refAvg: 95, deltaMin: 20, n: 2, coverage: 0.74 });
   assert.equal(compareCottbus([{ date: '2027-02-09', days: 14, minutes: null }], ref), null);
 });
 
-test('extended-closure dates route to Lübben via Ostkreuz and add the bus estimate', async () => {
+test('extended-closure dates route to Lübben, drop arrivals on RE7/RE20, add the bus estimate', async () => {
   const toLuebben = { journeys: [
     { legs: [ride('2026-12-15T06:45:00+01:00', '2026-12-15T07:40:00+01:00', 'RE7', 'regional', 'S+U Berlin Hauptbahnhof')] },
+    { legs: [ride('2026-12-15T06:50:00+01:00', '2026-12-15T07:45:00+01:00', 'RE20', 'regional', 'S Südkreuz Bhf (Berlin)')] },
+    { legs: [ride('2026-12-15T07:02:00+01:00', '2026-12-15T07:30:00+01:00', 'RE7', 'regional', 'S Ostkreuz Bhf (Berlin)'),
+      ride('2026-12-15T07:42:00+01:00', '2026-12-15T08:30:00+01:00', 'RE2', 'regional', 'S Königs Wusterhausen Bhf')] },
     { legs: [ride('2026-12-15T07:25:00+01:00', '2026-12-15T08:37:00+01:00', 'RE2', 'regional', 'S+U Berlin Hauptbahnhof')] },
   ] };
   const f = stubFetch([['to=900261512', toLuebben], ['/journeys', journeysBody]]);
@@ -72,7 +76,8 @@ test('extended-closure dates route to Lübben via Ostkreuz and add the bus estim
     samples: [{ date: '2026-12-15', days: 11, override: 'luebben' }, { date: '2027-01-19', days: 17 }],
   });
   const lb = f.calls.find(u => u.includes('to=900261512'));
-  assert.ok(lb && lb.includes('via=900120003'));
+  assert.ok(lb && !lb.includes('via='));
+  // RE7 (55) and RE20 (55) arrivals are dropped; RE7 then RE2 (88) loses to the direct RE2 (72).
   assert.deepEqual(
     { minutes: r.samples[0].minutes, line: r.samples[0].line, estimated: r.samples[0].estimated },
     { minutes: 72 + 70, line: 'RE2 + bus', estimated: true });

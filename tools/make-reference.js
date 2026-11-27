@@ -9,7 +9,14 @@ import { berlinDate } from '../src/time.js';
 const home = readFileSync(new URL('../home.local.txt', import.meta.url), 'utf8').trim();
 if (!home) throw new Error('home.local.txt is empty');
 
-const r = await checkAddress(home);
+// Errors would echo the address (e.g. "No address found for ..."), so only their kind is printed.
+let r;
+try {
+  r = await checkAddress(home);
+} catch (err) {
+  console.error(`Home lookup failed (${err.name}). Check home.local.txt; nothing written.`);
+  process.exit(1);
+}
 const missing = Object.entries(r.times).flatMap(([d, m]) => Object.entries(m).filter(([, v]) => v === null).map(([k]) => `${d}.${k}`));
 if (r.errors.length || missing.length) {
   console.error('Lookup incomplete, nothing written:', missing.join(', '), r.errors.join('; '));
@@ -24,7 +31,7 @@ if (c.errors.length || c.samples.some(s => s.minutes === null)) {
 
 const REFERENCE = {
   measured: berlinDate(new Date()),
-  departure: 'weekday 08:30',
+  departure: r.departure.slice(0, 16),
   work: r.times.work,
   hbf: r.times.hbf,
   cottbus: Object.fromEntries(c.samples.map(s => [s.date, s.minutes])),

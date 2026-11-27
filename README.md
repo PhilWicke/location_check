@@ -28,7 +28,8 @@ No API keys, no accounts, no costs.
 
 - Address lookup, public transport and Cottbus trips: VBB timetable via [transport.rest](https://v6.bvg.transport.rest) (community-run). DB's own free endpoint (`v6.db.transport.rest`) no longer exists.
 - Bike and walking: OpenStreetMap data, routed by [FOSSGIS](https://routing.openstreetmap.de/about.html).
-- Work and Hbf times use the next weekday, 08:30 departure.
+- Work and Hbf times use the next working day (no weekends or Berlin holidays) at 08:30, and no earlier than 14 Dec 2026, so new checks and the reference both use the 2027 timetable.
+- The address you type goes to these two services. Nothing is stored.
 
 Both services are run by volunteers and can be down now and then. A failed lookup shows up as a dash and a note, and the other modes still count.
 
@@ -58,12 +59,15 @@ node tests/live.smoke.js "Pariser Platz 1, 10117 Berlin"   # against the real se
 
 ## Regenerate today's reference times
 
+Put the home address on one line in `home.local.txt` (use an editor rather than `echo`, so it stays out of the shell history; the file is gitignored), then:
+
 ```sh
-echo "<home address>" > home.local.txt   # gitignored, never committed
-node tools/make-reference.js             # writes reference.js (minutes only)
+node tools/make-reference.js   # writes reference.js (minutes only, prints nothing about the address)
 ```
 
-Check with `git diff reference.js` that only numbers changed before committing.
+Check with `git diff reference.js` that only numbers changed before committing. Don't run `tests/live.smoke.js` on the home address: it prints the matched address and coordinates.
+
+Regenerate every month or so. The planner keeps adding construction timetables (e.g. details for the Grünauer Kreuz closure); new checks see them straight away, the stored reference only after a rerun.
 
 ## Fonts
 

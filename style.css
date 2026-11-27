@@ -174,6 +174,8 @@ a:focus-visible, button:focus-visible, input:focus-visible {
 .signal[data-state="red"] .red,
 .signal[data-state="yellow"] .amber,
 .signal[data-state="green"] .green {
+  background: var(--c); /* browsers without color-mix() */
+  box-shadow: 0 0 calc(var(--lamp) * 0.5) var(--c);
   background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--c) 45%, white) 0%, var(--c) 45%, color-mix(in srgb, var(--c) 85%, black) 100%);
   box-shadow: 0 0 calc(var(--lamp) * 0.5) color-mix(in srgb, var(--c) 60%, transparent);
 }
@@ -183,7 +185,7 @@ a:focus-visible, button:focus-visible, input:focus-visible {
 @keyframes blink { 0% { background: var(--amber); } 50% { background: var(--lamp-off); } }
 @media (prefers-reduced-motion: reduce) {
   .lamp { transition: none; }
-  .signal[data-state="checking"] .amber { animation: none; background: color-mix(in srgb, var(--amber) 55%, var(--lamp-off)); }
+  .signal[data-state="checking"] .amber { animation: none; background: var(--amber); opacity: 0.55; }
 }
 
 .signal figcaption {
@@ -259,4 +261,8 @@ td.link { text-align: right; padding-right: 0; white-space: nowrap; }
   .signal[data-size="s"] .delta { font-size: 1.1rem; }
   .basis { font-size: 0.8rem; }
   th, td { padding-right: 0.5rem; }
+}
+@media (max-width: 360px) {
+  table { font-size: 0.9rem; }
+  th, td { padding-right: 0.35rem; }
 }

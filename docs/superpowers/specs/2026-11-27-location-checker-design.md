@@ -50,7 +50,7 @@ say whether the new place is as well located as the current home.
 
 - **Address lookup:** BVG `/locations?addresses=true&stops=false&poi=false&results=1`. The first hit is used, and the matched address is shown so the user can spot a wrong match.
 - **Destinations** are fixed coordinates: work 52.504, 13.340; Hbf stop `900003201` (52.525607, 13.369072).
-- **Public transport:** BVG `/journeys` with a departure on the next weekday (Mon to Fri, from tomorrow on) at 08:30 Berlin time; the shortest of the returned journeys counts (first departure to last arrival, walking legs included).
+- **Public transport:** BVG `/journeys` with a departure on the next working day (Mon to Fri, no Berlin holidays, from tomorrow on, and not before 2026-12-14 so both sides use the 2027 timetable) at 08:30 Berlin time; the shortest of the returned journeys counts (first departure to last arrival, walking legs included).
 - **Bike / walk:** OSRM `/route/v1/driving/{lon,lat};{lon,lat}?overview=false`, duration in seconds.
 - **Today's reference:** a one-off local script reads the home address from a gitignored file, runs the same lookups and writes `reference.js` with whole minutes only (no coordinates, no distances).
 - **Lights:** per destination, the "commute" is the faster of public transport and bike. Delta = new minus today.
@@ -72,7 +72,10 @@ say whether the new place is as well located as the current home.
 - Like for like: only dates that are still in the future and exist in the home reference are compared.
 - The page shows which line and Berlin station the trip boards at (the planner chooses Ostkreuz, Südkreuz,
   Hbf, Potsdamer Platz, Königs Wusterhausen etc. itself) and a month-by-month row.
-- Lights: green ≤ +5 min, yellow ≤ +15 min, red beyond. Visually the smallest of the three.
+- Lights: green ≤ +5 min, yellow ≤ +15 min, red beyond. Visually the smallest of the three. If fewer than 75% of
+  the remaining days answered, the light stays grey ("incomplete") instead of judging on a few dates.
+- Extended-closure dates (13–23 Dec 2026, 8–15 Jan 2027) are not in the planner yet: modelled as the planner's trip
+  to Lübben Bahnhof, dropping trips that arrive there on RE7/RE20 (both cut back in those weeks), plus 70 min bus.
 - Findings that shaped this: from the 13 Dec 2026 timetable the RE2 no longer runs direct from Ostkreuz
   (107–117 min with a change), while RE20 runs Hbf (tief) – Potsdamer Platz – Südkreuz – BER – Cottbus
   (99 min from Südkreuz).
