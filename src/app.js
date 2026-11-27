@@ -98,7 +98,7 @@ function resetDests(state = 'off') {
   setDest('hbf', { state, today: refCommute('hbf'), basis: homeLine('hbf') });
   const avg = refCottbusAvg();
   setDest('cottbus', { state, today: avg, basis: num(avg) ? `Current home: about ${avg} min on average until the end of July.` : '' });
-  for (const id of ['work', 'hbf']) $(`#dest-${id} .modes`).innerHTML = '';
+  for (const id of IDS) $(`#dest-${id} .modes`).innerHTML = '';
   $('#dest-cottbus .timeline-block').hidden = true;
   view.timeline = null;
 }
@@ -151,10 +151,12 @@ function renderCottbus(result, place) {
   }
   renderSummary();
 
+  $('#dest-cottbus .modes').innerHTML = `<li><span class="m">Public transport, door to door</span>`
+    + `<a href="${esc(mapsUrl(place.address, DESTINATIONS.cottbus, 'transit'))}" target="_blank" rel="noopener">Maps</a></li>`;
   view.timeline = { samples: result.samples, place };
   $('#dest-cottbus .timeline-block').hidden = false;
   drawTimeline();
-  $('#dest-cottbus .table-slot').innerHTML = cottbusTable(result.samples, place);
+  $('#dest-cottbus .table-slot').innerHTML = cottbusTable(result.samples);
 }
 
 function drawTimeline() {
@@ -198,7 +200,7 @@ function drawTimeline() {
   });
 }
 
-function cottbusTable(samples, place) {
+function cottbusTable(samples) {
   const groups = [];
   for (const s of samples) {
     const last = groups[groups.length - 1];
@@ -217,8 +219,7 @@ function cottbusTable(samples, place) {
           <td class="num">${esc(now)}</td><td class="num">${num(ref) ? `${ref} min` : '–'}</td><td class="num">${esc(diff)}</td></tr>`;
       }).join('')}
     </tbody>`).join('');
-  return `<p><a href="${esc(mapsUrl(place.address, DESTINATIONS.cottbus, 'transit'))}" target="_blank" rel="noopener">Open in Google Maps</a></p>
-    <table><thead><tr><th>Day and route</th><th class="num">New</th><th class="num">Today</th><th class="num">Difference</th></tr></thead>${body}</table>`;
+  return `<table><thead><tr><th>Day and route</th><th class="num">New</th><th class="num">Today</th><th class="num">Difference</th></tr></thead>${body}</table>`;
 }
 
 // ---- Errors and status ---------------------------------------------------------------------

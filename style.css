@@ -34,7 +34,10 @@
   --green: #0a9f9a;
   --amber: #f0a500;
   --red: #e04e2c;
-  --none: #A9B1AC;
+  --ref-line: #6B7570;    /* timeline "today" series: ≥ 3:1 on paper and inside closure bands */
+  --tl-extended: #D3DAD5;
+  --tl-tunnel: #E5E9E6;
+  --tl-hatch: #C3CBC6;
   --focus: #2667D9;
   --display: 'Barlow Semi Condensed', 'Barlow', system-ui, sans-serif;
   --text: 'Barlow', system-ui, sans-serif;
@@ -52,7 +55,10 @@
     --band1: #29302C;
     --band2: #353D38;
     --plate: #EEF1EF;
-    --none: #59625D;
+    --ref-line: #8F9994;
+    --tl-extended: #2E3632;
+    --tl-tunnel: #232A26;
+    --tl-hatch: #3A433E;
     --focus: #84B4FF;
   }
 }
@@ -219,22 +225,22 @@ a:hover { text-decoration-color: currentColor; }
 .legend li { display: inline-flex; align-items: center; gap: 0.4rem; }
 .key { display: inline-block; width: 14px; height: 10px; flex: none; }
 .key-new { height: 2px; background: var(--ink); }
-.key-ref { height: 2px; background: var(--faint); }
-.key-extended { background: var(--band2); }
-.key-tunnel { background: var(--band1); }
-.key-gruenau { background: repeating-linear-gradient(45deg, var(--band2) 0 2px, transparent 2px 5px); }
+.key-ref { height: 2px; background: var(--ref-line); }
+.key-extended { background: var(--tl-extended); }
+.key-tunnel { background: var(--tl-tunnel); }
+.key-gruenau { background: repeating-linear-gradient(45deg, var(--tl-hatch) 0 2px, transparent 2px 5px); }
 
 .timeline-wrap { position: relative; }
 .timeline { display: block; }
-.timeline .band-extended { fill: var(--band2); }
-.timeline .band-tunnel { fill: var(--band1); }
+.timeline .band-extended { fill: var(--tl-extended); }
+.timeline .band-tunnel { fill: var(--tl-tunnel); }
 .timeline .band-gruenau { fill: url(#hatch); }
-.timeline .hatch-line { stroke: var(--band2); stroke-width: 2.5; }
+.timeline .hatch-line { stroke: var(--tl-hatch); stroke-width: 2.5; }
 .timeline .grid { stroke: var(--rule); stroke-width: 1; }
 .timeline .mtick { stroke: var(--faint); stroke-width: 1; }
-.timeline .ref-line { fill: none; stroke: var(--faint); stroke-width: 1.5; }
+.timeline .ref-line { fill: none; stroke: var(--ref-line); stroke-width: 1.5; }
 .timeline .new-line { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; }
-.timeline .dot.ref { fill: var(--faint); }
+.timeline .dot.ref { fill: var(--ref-line); }
 .timeline .dot.new { fill: var(--ink); stroke: var(--paper); stroke-width: 1.5; }
 .timeline .dot.new.est { fill: var(--paper); stroke: var(--ink); stroke-width: 1.5; }
 .timeline .end { font: 600 12px var(--text); }

@@ -110,3 +110,48 @@ test('timeline points are focusable for tooltips and hatched bands use a pattern
   assert.match(svg, /<pattern id="hatch"/);
   assert.match(svg, /class="band band-gruenau"/);
 });
+
+import { readFileSync } from 'node:fs';
+import { COTTBUS } from '../src/config.js';
+
+test('timeline hit areas do not overlap and contain their own point', () => {
+  const samples = COTTBUS.samples.map(s => ({ date: s.date, minutes: 120 }));
+  const ref = Object.fromEntries(COTTBUS.samples.map(s => [s.date, 130]));
+  for (const width of [320, 600, 1000]) {
+    const g = timelineGeometry(samples, ref, { width, height: 160, window: COTTBUS.window, periods: [] });
+    const svg = timelineSvg(g, { width, height: 160, label: 'x' });
+    const rects = [...svg.matchAll(/class="hit" x="([\d.-]+)" y="[\d.]+" width="([\d.]+)"/g)]
+      .map(m => [Number(m[1]), Number(m[1]) + Number(m[2])]);
+    assert.equal(rects.length, samples.length);
+    rects.forEach(([x0, x1], i) => {
+      assert.ok(x0 <= g.points[i].x && g.points[i].x <= x1, `point ${i} inside its own area at ${width}px`);
+      if (i) assert.ok(rects[i - 1][1] <= x0 + 0.11, `areas ${i - 1} and ${i} overlap at ${width}px`);
+    });
+  }
+});
+
+// WCAG relative luminance contrast between two hex colours.
+const lum = hex => {
+  const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+};
+const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+const tokens = block => Object.fromEntries([...block.matchAll(/--([\w-]+):\s*(#[0-9a-fA-F]{6})/g)].map(m => [m[1], m[2]]));
+
+test('timeline today line keeps 3:1 against the page and the closure bands, light and dark', () => {
+  const css = readFileSync(new URL('../style.css', import.meta.url), 'utf8');
+  const light = tokens(css.slice(css.indexOf(':root'), css.indexOf('@media (prefers-color-scheme: dark)')));
+  const dark = { ...light, ...tokens(css.slice(css.indexOf('@media (prefers-color-scheme: dark)'))) };
+  for (const [mode, t] of [['light', light], ['dark', dark]]) {
+    for (const bg of ['paper', 'tl-extended', 'tl-tunnel']) {
+      assert.ok(t['ref-line'] && t[bg], `${mode}: tokens --ref-line and --${bg} exist`);
+      assert.ok(contrast(t['ref-line'], t[bg]) >= 3, `${mode}: --ref-line vs --${bg} is ${contrast(t['ref-line'], t[bg]).toFixed(2)}`);
+    }
+  }
+});
+
+test('the note under the timeline makes no relative timing claim', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(!/after the first week/i.test(html));
+});

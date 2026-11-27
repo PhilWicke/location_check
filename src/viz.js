@@ -171,11 +171,13 @@ export function timelineSvg(g, { width, height, label, pointLabels = [] }) {
     out.push(`<text class="end new" x="${r1(lastNew.x + 7)}" y="${r1(yn)}">new</text>`);
   }
 
-  const half = g.points.length > 1 ? (g.points[1].x - g.points[0].x) / 2 : 12;
+  // Each point owns the area halfway to its neighbours, so close dates never steal each other's taps.
   g.points.forEach((p, i) => {
-    const hw = Math.max(8, Math.min(half, 20));
+    const prev = g.points[i - 1], next = g.points[i + 1];
+    const x0 = r1(prev ? (prev.x + p.x) / 2 : p.x - 12);
+    const x1 = r1(next ? (p.x + next.x) / 2 : p.x + 12);
     out.push(`<g class="pt" tabindex="0" data-i="${i}"${pointLabels[i] ? ` aria-label="${esc(pointLabels[i])}"` : ''}>`
-      + `<rect class="hit" x="${r1(p.x - hw)}" y="${P.t}" width="${r1(2 * hw)}" height="${plotH}"/></g>`);
+      + `<rect class="hit" x="${x0}" y="${P.t}" width="${r1(x1 - x0)}" height="${plotH}"/></g>`);
   });
   out.push('</svg>');
   return out.join('');
