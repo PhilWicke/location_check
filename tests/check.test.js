@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { checkAddress } from '../src/check.js';
 import { stubFetch, leg } from './stubfetch.js';
+import { DESTINATIONS } from '../src/config.js';
 
 const NOW = new Date('2026-11-27T15:00:00Z');
 const place = [{ type: 'location', address: 'Pariser Platz 1, Berlin-Mitte', latitude: 52.5163, longitude: 13.3777 }];
@@ -30,7 +31,7 @@ test('checkAddress requests Hbf by stop id and departs on the first 2027-timetab
   await checkAddress('Pariser Platz 1', { fetchFn: f, now: NOW });
   const transit = f.calls.filter(u => u.includes('/journeys'));
   assert.ok(transit.some(u => u.includes('to=900003201')));
-  assert.ok(transit.some(u => u.includes('to.latitude=52.504')));
+  assert.ok(transit.some(u => u.includes(`to.latitude=${DESTINATIONS.work.lat}&`)));
   assert.ok(transit.every(u => u.includes('departure=2026-12-14T08%3A30%3A00%2B01%3A00')));
 });
 

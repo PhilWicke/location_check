@@ -49,7 +49,7 @@ say whether the new place is as well located as the current home.
 ## How it works
 
 - **Address lookup:** BVG `/locations?addresses=true&stops=false&poi=false&results=1`. The first hit is used, and the matched address is shown so the user can spot a wrong match.
-- **Destinations** are fixed coordinates: work 52.504, 13.340; Hbf stop `900003201` (52.525607, 13.369072).
+- **Destinations** are fixed coordinates: work is a point rounded to 3 decimals (see `src/config.js`); Hbf stop `900003201` (52.525607, 13.369072).
 - **Public transport:** BVG `/journeys` with a departure on the next working day (Mon to Fri, no Berlin holidays, from tomorrow on, and not before 2026-12-14 so both sides use the 2027 timetable) at 08:30 Berlin time; the shortest of the returned journeys counts (first departure to last arrival, walking legs included).
 - **Bike / walk:** OSRM `/route/v1/driving/{lon,lat};{lon,lat}?overview=false`, duration in seconds.
 - **Today's reference:** a one-off local script reads the home address from a gitignored file, runs the same lookups and writes `reference.js` with whole minutes only (no coordinates, no distances).

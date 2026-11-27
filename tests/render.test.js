@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { localSectionHtml, cottbusSectionHtml, summaryHtml, readoutHtml, tableHtml } from '../src/render.js';
 import { cottbusSpans } from '../src/viz.js';
-import { COTTBUS } from '../src/config.js';
+import { COTTBUS, DESTINATIONS } from '../src/config.js';
 
 const text = html => html.replace(/<[^>]+>/g, ' ').replace(/&nbsp;| /g, ' ').replace(/&amp;/g, '&')
   .replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
@@ -39,9 +39,10 @@ test('Work: every mode shows both addresses and the difference in words', () => 
   has(h, 'Difference 71 min longer not used for the light');
 });
 
-test('Work: Google Maps links use coordinates for Work, one per mode', () => {
+test('Work: Google Maps links use the rounded Work point, one per mode', () => {
   const h = local('work');
-  for (const mode of ['transit', 'bicycling', 'walking']) assert.match(h, new RegExp(`destination=52\\.504%2C13\\.340&amp;travelmode=${mode}`));
+  const dest = encodeURIComponent(DESTINATIONS.work.mapsQuery);
+  for (const mode of ['transit', 'bicycling', 'walking']) assert.ok(h.includes(`destination=${dest}&amp;travelmode=${mode}`), mode);
 });
 
 test('Hbf: the active band of the limits is bold', () => {

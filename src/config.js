@@ -5,10 +5,12 @@ export const DESTINATIONS = {
   work: {
     id: 'work',
     label: 'Work',
+    // Rounded to 3 decimals (a grid of about 100 m), so the repository doesn't pin down one building.
+    // The work street address is deliberately not in this repository.
     lat: 52.504,
     lon: 13.340,
-    address: 'Work', // only a name: the work street address is deliberately not in this repository
-    mapsQuery: '52.504,13.340', // Google Maps destination, as coordinates
+    address: 'Work', // only a name
+    mapsQuery: '52.504,13.340', // Google Maps destination: the same rounded point
   },
   hbf: {
     id: 'hbf',

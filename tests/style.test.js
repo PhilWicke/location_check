@@ -72,7 +72,7 @@ test('controls are at least 44 px tall', () => {
   }
 });
 
-test('the page shows no work street and no middle-dot strings', () => {
-  assert.ok(!/work-address/i.test(html));
+// The work address guard is in tests/privacy.test.js (strings read from the gitignored work.local.txt).
+test('the page shows no middle-dot strings', () => {
   assert.ok(!html.includes('·'));
 });

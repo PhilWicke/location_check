@@ -9,6 +9,7 @@ A small page for flat hunting in Berlin. Type an address and it compares the loc
 Live: https://philwicke.github.io/location_checker/
 
 The home address is not in this repository. Only the resulting travel times (whole minutes) are stored in `reference.js`.
+The work address isn't either: Work is a point rounded to 3 decimals (a grid of about 100 m) in `src/config.js`, and the Google Maps links open that same point.
 
 ## Traffic lights
 
@@ -76,6 +77,17 @@ node tools/make-reference.js   # writes reference.js (minutes only, prints nothi
 Check with `git diff reference.js` that only numbers changed before committing. Don't run `tests/live.smoke.js` on the home address: it prints the matched address and coordinates.
 
 Regenerate every month or so. The planner keeps adding construction timetables (e.g. details for the Grünauer Kreuz closure); new checks see them straight away, the stored reference only after a rerun.
+
+## Before committing
+
+Both checks read the private strings from gitignored files, so the patterns never get committed. The first prints only a count (expected: 0); the test names only the files, never the strings.
+
+```sh
+git add -A && git diff --cached | grep -ciF -e "$(cut -d' ' -f1 home.local.txt | tr -d ,)" -e "$(grep -oE '[0-9]{5}' home.local.txt)"
+npm test   # tests/privacy.test.js fails if a tracked file contains a line of work.local.txt
+```
+
+`work.local.txt` holds the work street name and postcode, one per line (umlauts and their ae/oe/ue spellings both count). Without the file that test is skipped.
 
 ## Fonts
 
