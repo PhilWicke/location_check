@@ -64,3 +64,37 @@ test('the results carry only names, ways of travel and minutes', () => {
   assert.ok(all.split(' ').length <= 75, `${all.split(' ').length} words: ${all}`);
   assert.doesNotMatch(all, /current home|quickest|limit|because|light/i);
 });
+
+// Each way of travel gets its own small light, judged by the same limits as its destination.
+const rowLights = html => [...html.matchAll(/<div class="row">.*?<\/div>/gs)]
+  .map(m => m[0].match(/class="lamp mini" data-light="(\w+)"/)?.[1] ?? 'none');
+
+test('every row has its own small light: within 3 min green, within 10 yellow, beyond red (work)', () => {
+  const h = destHtml('work', { phase: 'done', times: { transit: 23, bike: 22, walk: 102 }, ref: REF.work });
+  assert.deepEqual(rowLights(h), ['green', 'yellow', 'red']);
+  assert.match(h, /<h2[^>]*><span class="lamp" data-light="yellow"/); // the block light still compares the quicker of train and bike
+});
+
+test('row lights use the destination limits (Hbf: 5 and 15)', () => {
+  const h = destHtml('hbf', { phase: 'done', times: { transit: 18, bike: 30, walk: 39 }, ref: REF.hbf });
+  assert.deepEqual(rowLights(h), ['green', 'yellow', 'green']);
+});
+
+test('row lights stay dark while checking and for a missing time; only the block light cycles', () => {
+  assert.deepEqual(rowLights(destHtml('work', { phase: 'checking', ref: REF.work })), ['off', 'off', 'off']);
+  const h = destHtml('work', { phase: 'done', times: { transit: 23, bike: null, walk: 102 }, ref: REF.work, failed: ['bike'] });
+  assert.deepEqual(rowLights(h), ['green', 'off', 'red']);
+  assert.equal((h.match(/data-light="busy"/g) ?? []).length, 0);
+});
+
+test('a lit row light is named for screen readers, a dark one is hidden', () => {
+  const h = destHtml('work', { phase: 'done', times: { transit: 23, bike: null, walk: 102 }, ref: REF.work, failed: ['bike'] });
+  assert.match(h, /class="lamp mini" data-light="green" role="img" aria-label="Green light"/);
+  assert.match(h, /class="lamp mini" data-light="off" aria-hidden="true"/);
+});
+
+test('Cottbus: the train row light matches the average', () => {
+  assert.deepEqual(rowLights(cottbusHtml({ phase: 'done', cmp: CMP, refAvg: 131 })), ['green']);
+  assert.deepEqual(rowLights(cottbusHtml({ phase: 'done', cmp: { ...CMP, newAvg: 143, deltaMin: 12 }, refAvg: 131 })), ['yellow']);
+  assert.deepEqual(rowLights(cottbusHtml({ phase: 'done', problem: 'incomplete', refAvg: 131 })), ['off']);
+});

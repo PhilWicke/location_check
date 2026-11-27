@@ -46,10 +46,11 @@ for (const [mode, t] of [['light', light], ['dark', dark]]) {
   });
 }
 
-test('fonts are self-hosted with relative paths', () => {
+test('the font is Alegreya, self-hosted with relative paths', () => {
   const urls = [...css.matchAll(/url\("?([^")]+)"?\)/g)].map(m => m[1]).filter(u => u.endsWith('.woff2'));
-  assert.equal(urls.length, 3);
-  assert.ok(urls.every(u => u.startsWith('fonts/')), urls.join(', '));
+  assert.deepEqual(urls, ['fonts/alegreya-latin-wght-normal.woff2', 'fonts/alegreya-latin-ext-wght-normal.woff2']);
+  assert.match(html, /rel="preload" href="fonts\/alegreya-latin-wght-normal\.woff2"/);
+  assert.ok(!/barlow/i.test(css + html), 'Barlow is gone from the page');
   assert.ok(!/fonts\.googleapis|file:\/\//.test(css + html));
 });
 

@@ -13,7 +13,7 @@ The work address isn't either: Work is a point rounded to 3 decimals (a grid of 
 
 ## Traffic lights
 
-Each light compares the new address with today's home. For work and Hbf the comparison uses the faster of public transport and bike; walking is listed but doesn't change the light.
+Each light compares the new address with today's home. For work and Hbf the big light uses the faster of public transport and bike; walking is listed but doesn't change it. Each row (Train, Bike, Walk) also gets a small light of its own, judged by the same limits.
 
 | Light | Green | Yellow | Red |
 |---|---|---|---|
@@ -25,7 +25,7 @@ Limits live in `src/config.js`.
 
 ## The page
 
-Type an address (suggestions appear after three letters) and press Check, or pick a suggestion. Each destination gets a traffic light and one row per way of travel: the difference ("12 min longer"), then the new time and today's ("33 min (now 21)"). Cottbus is by train only, averaged over the coming months.
+Type an address (suggestions appear after three letters) and press Check, or pick a suggestion. Each destination gets a traffic light and one row per way of travel, each with its own small light: the difference ("12 min longer"), then the new time and today's ("33 min (now 21)"). Cottbus is by train only, averaged over the coming months.
 
 Suggestions come from the same timetable service as the check. Its address search is fuzzy, so the results are ranked: the typed street first, Berlin before Brandenburg, the typed house number on top. The Check button uses the same ranking, and the field then shows the address that was actually checked.
 
@@ -91,4 +91,4 @@ npm test   # tests/privacy.test.js fails if a tracked file contains a line of wo
 
 ## Fonts
 
-Barlow and Barlow Semi Condensed, SIL Open Font License (`fonts/OFL.txt`), served from this repo.
+Alegreya, SIL Open Font License (`fonts/alegreya-OFL.txt`), served from this repo.

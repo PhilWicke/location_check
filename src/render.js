@@ -9,24 +9,26 @@ export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;'
 
 const LAMP_LABEL = { red: 'Red light', yellow: 'Yellow light', green: 'Green light', busy: 'Checking', off: 'No light' };
 
-/** Three-lamp housing. light: 'red' | 'yellow' | 'green' | 'busy' | null (unlit). */
-export function lampHtml(light) {
+/** Three-lamp housing. light: 'red' | 'yellow' | 'green' | 'busy' | null (unlit). mini: the small one on each row. */
+export function lampHtml(light, { mini = false } = {}) {
   const l = light ?? 'off';
-  return `<span class="lamp" data-light="${l}" role="img" aria-label="${LAMP_LABEL[l]}">`
+  const name = mini && l === 'off' ? 'aria-hidden="true"' : `role="img" aria-label="${LAMP_LABEL[l]}"`;
+  return `<span class="lamp${mini ? ' mini' : ''}" data-light="${l}" ${name}>`
     + '<i class="l-r"></i><i class="l-y"></i><i class="l-g"></i></span>';
 }
 
-/** One way of travel: name, difference, totals. state: 'ok' | 'checking' | 'missing' | 'over'. */
-function rowHtml(mode, state, n, ref) {
+/** One way of travel: its own light, name, difference, totals. state: 'ok' | 'checking' | 'missing' | 'over'. */
+function rowHtml(id, mode, state, n, ref) {
   const known = isNum(ref);
-  let delta, tot;
-  if (state === 'ok') { delta = deltaWords(n - ref); tot = totals(n, ref); }
+  let delta, tot, light = null;
+  if (state === 'ok') { delta = deltaWords(n - ref); tot = totals(n, ref); light = lightFor(n - ref, THRESHOLDS[id]); }
   else {
     delta = { checking: 'checking', missing: 'no answer', over: 'no dates left' }[state];
     tot = known ? `now ${mins(ref)}` : '';
   }
   const cls = state === 'ok' ? (n - ref > 0 ? ' up' : ' down') : ' wait';
-  return `<div class="row"><dt>${MODE[mode]}</dt><dd class="delta${cls}">${delta}</dd><dd class="tot">${tot}</dd></div>`;
+  return `<div class="row"><dt>${lampHtml(light, { mini: true })}<span>${MODE[mode]}</span></dt>`
+    + `<dd class="delta${cls}">${delta}</dd><dd class="tot">${tot}</dd></div>`;
 }
 
 function blockHtml(id, light, rows, { sub = '', retry = '' } = {}) {
@@ -45,9 +47,9 @@ export function destHtml(id, { phase, times = null, ref, failed = [] }) {
   const c = done ? commute(times, ref) : null;
   const light = phase === 'checking' ? 'busy' : c ? lightFor(c.deltaMin, THRESHOLDS[id]) : null;
   const rows = ['transit', 'bike', 'walk'].map(m => {
-    if (!done) return rowHtml(m, 'checking', null, ref[m]);
-    if (missing(m)) return rowHtml(m, 'missing', null, ref[m]);
-    return rowHtml(m, 'ok', times[m], ref[m]);
+    if (!done) return rowHtml(id, m, 'checking', null, ref[m]);
+    if (missing(m)) return rowHtml(id, m, 'missing', null, ref[m]);
+    return rowHtml(id, m, 'ok', times[m], ref[m]);
   });
   const anyMissing = done && ['transit', 'bike', 'walk'].some(missing);
   return blockHtml(id, light, rows, { retry: anyMissing ? 'local' : '' });
@@ -56,9 +58,9 @@ export function destHtml(id, { phase, times = null, ref, failed = [] }) {
 /** Cottbus: public transport only, day-weighted averages. problem: null | 'incomplete' | 'failed' | 'over'. */
 export function cottbusHtml({ phase, cmp = null, problem = null, refAvg = null }) {
   let light = null, row;
-  if (phase === 'checking') { light = 'busy'; row = rowHtml('transit', 'checking', null, refAvg); }
-  else if (cmp && !problem) { light = lightFor(cmp.deltaMin, THRESHOLDS.cottbus); row = rowHtml('transit', 'ok', cmp.newAvg, cmp.refAvg); }
-  else row = rowHtml('transit', problem === 'over' ? 'over' : 'missing', null, refAvg);
+  if (phase === 'checking') { light = 'busy'; row = rowHtml('cottbus', 'transit', 'checking', null, refAvg); }
+  else if (cmp && !problem) { light = lightFor(cmp.deltaMin, THRESHOLDS.cottbus); row = rowHtml('cottbus', 'transit', 'ok', cmp.newAvg, cmp.refAvg); }
+  else row = rowHtml('cottbus', 'transit', problem === 'over' ? 'over' : 'missing', null, refAvg);
   const retry = phase === 'done' && (problem === 'incomplete' || problem === 'failed') ? 'cottbus' : '';
   return blockHtml('cottbus', light, [row], { sub: 'average', retry });
 }

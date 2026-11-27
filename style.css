@@ -1,10 +1,10 @@
-/* Barlow and Barlow Semi Condensed, SIL Open Font License (fonts/OFL.txt). */
-@font-face { font-family: "Barlow"; font-weight: 400; font-style: normal; font-display: swap;
-  src: url("fonts/barlow-latin-400-normal.woff2") format("woff2"); }
-@font-face { font-family: "Barlow"; font-weight: 600; font-style: normal; font-display: swap;
-  src: url("fonts/barlow-latin-600-normal.woff2") format("woff2"); }
-@font-face { font-family: "Barlow Semi Condensed"; font-weight: 600; font-style: normal; font-display: swap;
-  src: url("fonts/barlow-semi-condensed-latin-600-normal.woff2") format("woff2"); }
+/* Alegreya, SIL Open Font License (fonts/alegreya-OFL.txt). One variable file per script range, weights 400 to 900. */
+@font-face { font-family: "Alegreya"; font-weight: 400 900; font-style: normal; font-display: swap;
+  src: url("fonts/alegreya-latin-wght-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Alegreya"; font-weight: 400 900; font-style: normal; font-display: swap;
+  src: url("fonts/alegreya-latin-ext-wght-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 
 /* ---------- tokens: light by default, dark for the system setting (Auto) and for the Dark switch ---------- */
 :root {
@@ -63,8 +63,9 @@
 html { -webkit-text-size-adjust: 100%; background: var(--page); }
 body {
   margin: 0; background: var(--page); color: var(--ink);
-  font: 400 16px/1.4 "Barlow", system-ui, sans-serif;
-  font-kerning: normal; font-variant-numeric: tabular-nums;
+  font: 400 16px/1.4 "Alegreya", Georgia, serif;
+  font-size-adjust: 0.5; /* Alegreya's small x-height, brought up to the sizes the layout was set for */
+  font-kerning: normal; font-variant-numeric: lining-nums tabular-nums;
 }
 h1, h2, p, dl, dd, ul { margin: 0; padding: 0; }
 ul { list-style: none; }
@@ -74,11 +75,10 @@ button, input { font: inherit; color: inherit; }
 .vh { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .wrap { max-width: 1080px; margin: 0 auto; padding: 0 16px; }
 @media (min-width: 720px) { .wrap { padding: 0 32px; } }
-.sc { font-family: "Barlow Semi Condensed", "Barlow", system-ui, sans-serif; font-weight: 600; }
 
 /* ---------- header + theme switch ---------- */
 .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; }
-.brand { font-size: 20px; line-height: 1.1; }
+.brand { font-size: 20px; line-height: 1.1; font-weight: 600; }
 .theme { border: 0; margin: 0; padding: 3px; display: flex; border-radius: 22px; background: var(--band); }
 .theme input { position: absolute; opacity: 0; pointer-events: none; }
 .theme label { min-width: 44px; min-height: 44px; padding: 0 10px; display: grid; place-items: center; border-radius: 19px; font-size: 14px; cursor: pointer; color: var(--ink-2); }
@@ -116,18 +116,18 @@ button, input { font: inherit; color: inherit; }
 
 /* ---------- results: one block per destination, one row per way of travel ---------- */
 .results { margin-top: 28px; display: grid; gap: 28px; max-width: 520px; }
-@media (min-width: 960px) {
+@media (min-width: 1080px) {
   .results { max-width: none; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; }
 }
 .results:empty { display: none; }
-.d-name { display: flex; align-items: center; gap: 12px; font-size: 22px; line-height: 1.1; }
-.d-name small { font: 400 15px/1 "Barlow", system-ui, sans-serif; color: var(--ink-2); }
+.d-name { display: flex; align-items: center; gap: 12px; font-size: 22px; line-height: 1.1; font-weight: 600; }
+.d-name small { font-weight: 400; font-size: 15px; line-height: 1; color: var(--ink-2); }
 .modes { margin-top: 10px; }
-.row { display: grid; grid-template-columns: 44px 1fr auto; gap: 10px; align-items: baseline; padding: 8px 0; border-top: 1px solid var(--line); }
-.row dt { color: var(--ink-2); font-size: 15px; }
+.row { display: grid; grid-template-columns: 66px 1fr auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.row dt { display: flex; align-items: center; gap: 9px; color: var(--ink-2); font-size: 15px; }
 .delta { font-weight: 600; font-size: 18px; white-space: nowrap; }
 .delta.wait { font-weight: 400; font-size: 16px; color: var(--ink-2); }
-.tot { color: var(--ink-2); font-size: 15px; text-align: right; white-space: nowrap; }
+.tot { color: var(--ink-2); font-size: 15px; text-align: right; } /* when a row runs out of room, "(now 21)" goes under the new time */
 .dest .retry { margin-top: 8px; }
 
 /* ---------- the traffic light: position, colour and an accessible name ---------- */
@@ -135,6 +135,8 @@ button, input { font: inherit; color: inherit; }
   width: 18px; height: 46px; padding: 3px 0; border-radius: 999px;
   background: var(--housing); box-shadow: 0 0 0 1px var(--housing-ring); }
 .lamp i { display: block; width: 12px; height: 12px; border-radius: 50%; background: var(--lamp-off); }
+.lamp.mini { width: 11px; height: 27px; padding: 2px 0; }
+.lamp.mini i { width: 7px; height: 7px; }
 .lamp[data-light="red"] .l-r { background: var(--red); }
 .lamp[data-light="yellow"] .l-y { background: var(--amber); }
 .lamp[data-light="green"] .l-g { background: var(--green); }
