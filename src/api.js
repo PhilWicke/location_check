@@ -75,15 +75,59 @@ export function plausibleMatch(query, address) {
   return !all.length || all.some(w => norm(address).includes(w.slice(0, 4)));
 }
 
-/** First address match in the VBB area (Berlin and Brandenburg). */
+// The timetable's address search is fuzzy: "Karl-Marx-Str 10" lists small towns before Berlin, and
+// "Oranienstr" lists streets in Oranienburg. Ask for more and rank them.
+const flat = s => norm(s).replace(/[\s.\-]/g, '');
+const numberOf = s => s.match(/\b(\d{1,4}\s?[a-z]?)\b/i)?.[1].replace(/\s/g, '').toLowerCase() ?? null;
+
+/** Typed street first (others dropped if any match), then Berlin, then the typed house number. Stable. */
+export function rankSuggestions(query, list) {
+  const typed = query.replace(/\b\d{5}\b/g, ' ');
+  const street = flat(typed.split(/[\d,]/)[0]);
+  const number = numberOf(typed);
+  const scored = list.map((s, i) => {
+    const [head, place = ''] = s.address.split(',');
+    const streetHit = street.length >= 3 && flat(head.replace(/\d.*$/, '')).startsWith(street);
+    const berlin = /^\s*Berlin(-|$)/.test(place);
+    const numberHit = number !== null && numberOf(head) === number;
+    return { s, i, streetHit, score: (streetHit ? 4 : 0) + (berlin ? 2 : 0) + (numberHit ? 1 : 0) };
+  });
+  const keep = scored.some(x => x.streetHit) ? scored.filter(x => x.streetHit) : scored;
+  return keep.sort((a, b) => b.score - a.score || a.i - b.i).map(x => x.s);
+}
+
+/** Every address hit with coordinates, each once. */
+async function addressHits(query, fetchFn, retries) {
+  const q = new URLSearchParams({ query, results: '15', addresses: 'true', stops: 'false', poi: 'false' });
+  const hits = await getJson(`${ENDPOINTS.bvg}/locations?${q}`, fetchFn, retries);
+  const seen = new Set();
+  return (Array.isArray(hits) ? hits : [])
+    .filter(h => h.latitude != null && h.longitude != null)
+    .map(h => ({ address: h.address ?? h.name, lat: h.latitude, lon: h.longitude }))
+    .filter(h => h.address && !seen.has(h.address) && seen.add(h.address));
+}
+
+/** The best-ranked believable address in the VBB area (Berlin and Brandenburg). */
 export async function geocode(query, fetchFn = fetch) {
-  const q = new URLSearchParams({ query, results: '1', addresses: 'true', stops: 'false', poi: 'false' });
-  const hits = await getJson(`${ENDPOINTS.bvg}/locations?${q}`, fetchFn);
-  const hit = Array.isArray(hits) ? hits.find(h => h.latitude != null && h.longitude != null) : null;
-  if (!hit) throw new NotFoundError(`No address found for "${query}"`);
-  const address = hit.address ?? hit.name;
-  if (!plausibleMatch(query, address)) throw new NotFoundError(`No address found for "${query}"`, address);
-  return { address, lat: hit.latitude, lon: hit.longitude };
+  const ranked = rankSuggestions(query, await addressHits(query, fetchFn));
+  if (!ranked.length) throw new NotFoundError(`No address found for "${query}"`);
+  const hit = ranked.find(h => plausibleMatch(query, h.address));
+  if (!hit) throw new NotFoundError(`No address found for "${query}"`, ranked[0].address);
+  return hit;
+}
+
+/**
+ * Up to 6 address suggestions for what has been typed so far, ranked.
+ * Never retries and never throws: a busy or unreachable service just means no suggestions.
+ */
+export async function suggest(query, fetchFn = fetch) {
+  const text = query.trim();
+  if (text.length < 3) return [];
+  try {
+    return rankSuggestions(text, await addressHits(text, fetchFn, 0)).slice(0, 6);
+  } catch {
+    return [];
+  }
 }
 
 const start = l => l.departure ?? l.plannedDeparture;

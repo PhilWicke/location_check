@@ -35,8 +35,8 @@ test('status colours stay the validated colour-blind-safe set', () => {
 for (const [mode, t] of [['light', light], ['dark', dark]]) {
   test(`${mode}: text, bars and lamps keep their contrast`, () => {
     const need = [
-      ['ink', 'page', 7], ['ink', 'field', 7], ['ink-2', 'page', 4.5], ['ink-2', 'band', 4.5], ['ink-3', 'page', 4.5],
-      ['home', 'page', 3], ['home', 'band', 3], ['ink', 'band', 3],
+      ['ink', 'page', 7], ['ink', 'field', 7], ['ink-2', 'page', 4.5], ['ink-2', 'field', 4.5], ['ink-2', 'band', 4.5],
+      ['ink', 'band', 7], ['edge', 'page', 3],
       ['green', 'housing', 3], ['amber', 'housing', 3], ['red', 'housing', 3],
     ];
     for (const [a, b, min] of need) {
@@ -65,7 +65,7 @@ test('the theme is applied by an inline script before the stylesheet, from "lc-t
 });
 
 test('controls are at least 44 px tall', () => {
-  for (const sel of ['.theme label', '.btn', '.maps', 'details.dates summary']) {
+  for (const sel of ['.theme label', '.btn', '.sugg li', '.retry']) {
     const rule = css.slice(css.indexOf(`${sel} {`), css.indexOf('}', css.indexOf(`${sel} {`)));
     const h = Number(rule.match(/(?:min-)?height:\s*(\d+)px/)?.[1]);
     assert.ok(h >= 44, `${sel} is ${h}px`);
@@ -77,9 +77,15 @@ test('the page shows no middle-dot strings', () => {
   assert.ok(!html.includes('·'));
 });
 
-test('dark mode: closure bands stand out from the page and the home line still reads on them', () => {
-  assert.ok(contrast(dark.band, dark.page) >= 1.3, `band/page ${contrast(dark.band, dark.page).toFixed(2)}`);
-  assert.ok(contrast(dark.home, dark.band) >= 3.4);
-  assert.match(css, /\.tl-svg \.hl \{[^}]*fill-opacity:[^}]*\}/);
-  assert.doesNotMatch(css, /\.tl-svg \.hl \{[^}]*stroke: var\(--ink\)/);
+test('the page is the address field and the results, nothing else', () => {
+  assert.doesNotMatch(html, /How the times are measured|class="intro"|<h2>Sources|class="hint"/);
+  const body = html.slice(html.indexOf('<body>')).replace(/<script[\s\S]*?<\/script>/g, '')
+    .replace(/<[^>]+>/g, ' ').replace(/&copy;/g, '©').replace(/\s+/g, ' ').trim();
+  assert.ok(body.split(' ').length <= 16, `${body.split(' ').length} words: ${body}`);
+});
+
+test('the address field is a combobox with a list of suggestions', () => {
+  assert.match(html, /<input id="address"[^>]*role="combobox"/);
+  assert.match(html, /<input id="address"[^>]*aria-controls="suggest"/);
+  assert.match(html, /<ul id="suggest" role="listbox"/);
 });

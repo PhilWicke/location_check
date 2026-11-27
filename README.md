@@ -9,7 +9,7 @@ A small page for flat hunting in Berlin. Type an address and it compares the loc
 Live: https://philwicke.github.io/location_check/
 
 The home address is not in this repository. Only the resulting travel times (whole minutes) are stored in `reference.js`.
-The work address isn't either: Work is a point rounded to 3 decimals (a grid of about 100 m) in `src/config.js`, and the Google Maps links open that same point.
+The work address isn't either: Work is a point rounded to 3 decimals (a grid of about 100 m) in `src/config.js`.
 
 ## Traffic lights
 
@@ -23,13 +23,13 @@ Each light compares the new address with today's home. For work and Hbf the comp
 
 Limits live in `src/config.js`.
 
-## Reading the page
+## The page
 
-- Every number says what it is: a total is always "N min" at the end of a bar or in a receipt; a difference is always "N min longer" or "N min shorter".
-- Each light has a receipt that names both sides and the way of travel each one used (for example 33 min by public transport from the new address, minus 15 min by bike from the current home, Difference 18 min longer), a reason line naming the limit that decided it, and the limits with the active one in bold.
-- Public transport, bike and walking each get a pair of bars on one shared minute axis: thin grey for the current home, thick ink for the new address, hatched where the new address takes longer. The two bars the light compares are tagged "quickest".
-- Cottbus is a step chart over the sample dates (each step as wide as the days it stands for), with the closure periods behind it and estimated times as hollow dots. Tap, point or use the arrow keys to see one date below the chart; all dates are also in a table.
-- Theme: Auto (follows the system), Light or Dark, remembered in the browser (`localStorage` key `lc-theme`).
+Type an address (suggestions appear after three letters) and press Check, or pick a suggestion. Each destination gets a traffic light and one row per way of travel: the difference ("12 min longer"), then the new time and today's ("33 min (now 21)"). Cottbus is by train only, averaged over the coming months.
+
+Suggestions come from the same timetable service as the check. Its address search is fuzzy, so the results are ranked: the typed street first, Berlin before Brandenburg, the typed house number on top. The Check button uses the same ranking, and the field then shows the address that was actually checked.
+
+Theme: Auto (follows the system), Light or Dark, remembered in the browser (`localStorage` key `lc-theme`).
 
 ## Data
 
@@ -40,7 +40,7 @@ No API keys, no accounts, no costs.
 - Work and Hbf times use the next working day (no weekends or Berlin holidays) at 08:30, and no earlier than 14 Dec 2026, so new checks and the reference both use the 2027 timetable.
 - The address you type goes to these two services. Nothing is stored.
 
-Both services are run by volunteers and can be down now and then. A failed lookup shows up as a dash and a note, and the other modes still count.
+Both services are run by volunteers and can be down now and then. A failed lookup shows "no answer" with a Try again button, and the other modes still count.
 
 ## Cottbus closures
 

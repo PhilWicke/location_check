@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { geocode, journeyMinutes, osrmMinutes, NotFoundError } from '../src/api.js';
+import { geocode, suggest, rankSuggestions, journeyMinutes, osrmMinutes, NotFoundError } from '../src/api.js';
 import { DESTINATIONS } from '../src/config.js';
 import { stubFetch, leg } from './stubfetch.js';
 
@@ -105,4 +105,66 @@ test('a persistent 429 ends in RateLimitError after one retry', async () => {
   const f = async () => { n++; return { ok: false, status: 429, json: async () => ({}) }; };
   await assert.rejects(osrmMinutes('bike', { lat: 52.5, lon: 13.3 }, DESTINATIONS.hbf, f), RateLimitError);
   assert.equal(n, 2);
+});
+
+test('suggest asks for up to 6 addresses and lists each one once, with coordinates', async () => {
+  const f = stubFetch([['/locations', [
+    { type: 'location', address: 'Karl-Marx-Straße 100, Berlin-Neukölln', latitude: 52.4794, longitude: 13.4369 },
+    { type: 'location', address: 'Karl-Marx-Straße 100, Berlin-Neukölln', latitude: 52.4794, longitude: 13.4369 },
+    { type: 'location', address: 'Karl-Marx-Allee 1, Berlin-Mitte', latitude: 52.5217, longitude: 13.4142 },
+    { type: 'location', name: 'without coordinates' },
+  ]]]);
+  assert.deepEqual(await suggest('Karl-Marx', f), [
+    { address: 'Karl-Marx-Straße 100, Berlin-Neukölln', lat: 52.4794, lon: 13.4369 },
+    { address: 'Karl-Marx-Allee 1, Berlin-Mitte', lat: 52.5217, lon: 13.4142 },
+  ]);
+  const q = new URL(f.calls[0]).searchParams;
+  assert.equal(q.get('results'), '15');
+  assert.equal(q.get('addresses'), 'true');
+  assert.equal(q.get('stops'), 'false');
+  assert.equal(q.get('poi'), 'false');
+});
+
+test('suggest waits for at least 3 characters', async () => {
+  const f = stubFetch([['/locations', []]]);
+  assert.deepEqual(await suggest(' Ka ', f), []);
+  assert.equal(f.calls.length, 0);
+});
+
+test('suggest gives up quietly when the service is busy or down', async () => {
+  const busy = async () => ({ ok: false, status: 429, json: async () => ({}) });
+  assert.deepEqual(await suggest('Karl-Marx', busy), []);
+  const down = async () => { throw new TypeError('Failed to fetch'); };
+  assert.deepEqual(await suggest('Karl-Marx', down), []);
+});
+
+const addr = list => list.map(address => ({ address }));
+
+test('suggestions: the typed street first, Berlin before Brandenburg, the typed house number on top', () => {
+  const ranked = rankSuggestions('Karl-Marx-Str 10', addr([
+    'Karl-Marx-Straße 10, Ahrensfelde', 'Karl-Marx-Straße 11, Berlin-Neukölln', 'Karl-Marx-Allee 10, Berlin-Mitte',
+    'Karl-Marx-Straße 10, Berlin-Neukölln', 'Karl-Marx-Straße 10, Bernau bei Berlin',
+  ]));
+  assert.deepEqual(ranked.map(s => s.address), [
+    'Karl-Marx-Straße 10, Berlin-Neukölln', 'Karl-Marx-Straße 11, Berlin-Neukölln',
+    'Karl-Marx-Straße 10, Ahrensfelde', 'Karl-Marx-Straße 10, Bernau bei Berlin',
+  ]);
+});
+
+test('suggestions: a town whose name merely contains the typed text drops out', () => {
+  const ranked = rankSuggestions('Oranienstr', addr(['Agnetenstraße, Oranienburg', 'Oranienstraße, Berlin-Kreuzberg', 'Grünstraße, Oranienburg']));
+  assert.deepEqual(ranked.map(s => s.address), ['Oranienstraße, Berlin-Kreuzberg']);
+});
+
+test('suggestions: without a matching street, nothing is dropped', () => {
+  const ranked = rankSuggestions('12043', addr(['Hermannstraße 1, Berlin-Neukölln', 'Karl-Marx-Straße 2, Berlin-Neukölln']));
+  assert.equal(ranked.length, 2);
+});
+
+test('geocode checks the best-ranked match, not just the first one', async () => {
+  const f = stubFetch([['/locations', [
+    { type: 'location', address: 'Karl-Marx-Straße 10, Ahrensfelde', latitude: 52.6, longitude: 13.6 },
+    { type: 'location', address: 'Karl-Marx-Straße 10, Berlin-Neukölln', latitude: 52.48, longitude: 13.43 },
+  ]]]);
+  assert.equal((await geocode('Karl-Marx-Str 10', f)).address, 'Karl-Marx-Straße 10, Berlin-Neukölln');
 });
