@@ -3,91 +3,70 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
   <title>Location Checker</title>
   <meta name="description" content="Compare a Berlin address with the current home: travel time to work, to Berlin Hauptbahnhof and door to door to Cottbus.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 32'%3E%3Ccircle cx='6' cy='6' r='5' fill='%23e04e2c'/%3E%3Ccircle cx='6' cy='16' r='5' fill='%23f0a500'/%3E%3Ccircle cx='6' cy='26' r='5' fill='%230a9f9a'/%3E%3C/svg%3E">
+  <script>
+    // Apply the saved theme before the first paint, so the page never flashes the wrong one.
+    // "auto" follows the system setting (see the colour tokens in style.css).
+    (function () {
+      var t = 'auto';
+      try { t = localStorage.getItem('lc-theme') || 'auto'; } catch (e) {}
+      if (t !== 'light' && t !== 'dark') t = 'auto';
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+  <link rel="preload" href="fonts/barlow-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/barlow-semi-condensed-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
   <script type="module" src="src/app.js"></script>
 </head>
 <body>
+<div class="wrap">
+  <header class="top">
+    <h1 class="brand sc">Location Checker</h1>
+    <fieldset class="theme" id="theme">
+      <legend class="vh">Colour theme</legend>
+      <input type="radio" name="theme" id="th-auto" value="auto" checked><label for="th-auto" title="Follow the system setting">Auto</label>
+      <input type="radio" name="theme" id="th-light" value="light"><label for="th-light">Light</label>
+      <input type="radio" name="theme" id="th-dark" value="dark"><label for="th-dark">Dark</label>
+    </fieldset>
+  </header>
+
   <main>
-    <header class="intro">
-      <h1>Location Checker</h1>
-      <p>Is a new Berlin address as well connected as the current home? Type it in to compare the trip to work, to Berlin Hauptbahnhof and, door to door, to Cottbus.</p>
-    </header>
-
-    <form id="check" class="check" autocomplete="off">
-      <label for="address" class="visually-hidden">Address in Berlin</label>
-      <input id="address" name="address" class="sign" type="text" required spellcheck="false"
-             placeholder="Wiener Str. 10, 10999 Berlin">
-      <button type="submit">Check</button>
-    </form>
-    <p id="status" class="status" role="status" aria-live="polite"></p>
-    <p id="summary" class="summary" aria-live="polite"></p>
-
-    <section class="dest" id="dest-work" data-weight="1" data-state="off" aria-labelledby="h-work">
-      <div class="head">
-        <span class="sig" aria-hidden="true"><i class="r"></i><i class="a"></i><i class="g"></i></span>
-        <h2 id="h-work">Work</h2>
-        <p class="figure"><span class="now">–</span><span class="vs"></span></p>
-        <p class="verdict"></p>
-      </div>
-      <div class="ruler-slot"></div>
-      <p class="basis"></p>
-      <ul class="modes"></ul>
-    </section>
-
-    <section class="dest" id="dest-hbf" data-weight="2" data-state="off" aria-labelledby="h-hbf">
-      <div class="head">
-        <span class="sig" aria-hidden="true"><i class="r"></i><i class="a"></i><i class="g"></i></span>
-        <h2 id="h-hbf">Berlin Hbf</h2>
-        <p class="figure"><span class="now">–</span><span class="vs"></span></p>
-        <p class="verdict"></p>
-      </div>
-      <div class="ruler-slot"></div>
-      <p class="basis"></p>
-      <ul class="modes"></ul>
-    </section>
-
-    <section class="dest" id="dest-cottbus" data-weight="3" data-state="off" aria-labelledby="h-cottbus">
-      <div class="head">
-        <span class="sig" aria-hidden="true"><i class="r"></i><i class="a"></i><i class="g"></i></span>
-        <h2 id="h-cottbus">Cottbus Hbf</h2>
-        <p class="figure"><span class="now">–</span><span class="vs"></span></p>
-        <p class="verdict"></p>
-      </div>
-      <div class="ruler-slot"></div>
-      <p class="basis"></p>
-      <ul class="modes"></ul>
-      <div class="timeline-block" hidden>
-        <ul class="legend">
-          <li><span class="key key-new"></span>New address</li>
-          <li><span class="key key-ref"></span>Current home</li>
-          <li><span class="key key-extended"></span>Extended closure: no train past BER or Lübben, bus onwards (≈ estimated)</li>
-          <li><span class="key key-tunnel"></span>Single-track running Hbf–Südkreuz</li>
-          <li><span class="key key-gruenau"></span>Grünauer Kreuz works: RE2 and RE7 affected, details not in the timetable yet</li>
-        </ul>
-        <div class="timeline-wrap">
-          <div class="timeline-slot"></div>
-          <div class="tip" hidden></div>
+    <section class="ask" aria-label="Address to check">
+      <p class="intro">Compares a flat with the current home: the trip to Work, to Berlin Hauptbahnhof and, door to door, to Cottbus.</p>
+      <form id="check" class="ask-form" autocomplete="off" novalidate>
+        <label class="lbl" for="address">Address of the flat</label>
+        <div class="field">
+          <input id="address" name="address" type="text" required spellcheck="false" autocomplete="off"
+                 placeholder="Street and number, Berlin">
+          <button class="btn" type="submit">Check</button>
         </div>
-        <p class="note">From 13 December the line Lübbenau–Cottbus is closed for a year. That closure is already in the timetable, so it is part of every value from then on; the shaded periods come on top.</p>
-        <details>
-          <summary>Show as table</summary>
-          <div class="table-slot"></div>
-        </details>
-      </div>
+        <p class="hint">Every time below is compared with the current home. The current home's address is not stored here, only its travel times.</p>
+      </form>
+      <p id="status" class="vh" role="status" aria-live="polite"></p>
     </section>
 
-    <ul id="errors" class="errors"></ul>
+    <div id="head" class="results"></div>
+    <div id="slot-work"></div>
+    <div id="slot-hbf"></div>
+    <div id="slot-cottbus"></div>
   </main>
 
-  <footer class="credits">
-    <p>Public transport and Cottbus trips use the VBB timetable through <a href="https://v6.bvg.transport.rest">transport.rest</a>. Bike and walking routes come from OpenStreetMap data (&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>), routed by <a href="https://routing.openstreetmap.de/about.html">FOSSGIS</a>.</p>
-    <p id="measured"></p>
-    <p>The address you type is sent to these two services to look up the routes. Nothing is stored here.</p>
-    <p>Times can differ from Google Maps by a few minutes. <a href="https://github.com/PhilWicke/location_checker">Source on GitHub</a>.</p>
+  <footer class="foot">
+    <div>
+      <h2>How the times are measured</h2>
+      <p id="measured">All times are door to door, in minutes.</p>
+    </div>
+    <div>
+      <h2>Sources</h2>
+      <p>Public transport and Cottbus trips use the VBB timetable through <a href="https://v6.bvg.transport.rest">transport.rest</a>. Bike and walking routes come from OpenStreetMap data (&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>), routed by <a href="https://routing.openstreetmap.de/about.html">FOSSGIS</a>.</p>
+      <p>The address you type is sent to these two services to look up the routes. Nothing is stored here.</p>
+      <p>Times can differ from Google Maps by a few minutes. <a href="https://github.com/PhilWicke/location_checker">Source on GitHub</a>.</p>
+    </div>
   </footer>
+</div>
 </body>
 </html>

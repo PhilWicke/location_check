@@ -1,319 +1,431 @@
 import { geocode, NotFoundError, RateLimitError } from './api.js';
 import { checkPlace } from './check.js';
 import { checkCottbus, compareCottbus } from './cottbus.js';
-import { commute, lightFor } from './lights.js';
+import { commute, lightFor, quickest } from './lights.js';
 import { createRunGuard } from './latest.js';
 import { berlinDate } from './time.js';
-import { DESTINATIONS, THRESHOLDS, COTTBUS } from './config.js';
-import { rulerScale, rulerSvg, summarySentence, timelineGeometry, timelineSvg } from './viz.js';
+import { DESTINATIONS, THRESHOLDS, COTTBUS, LOCAL_DEPARTURE } from './config.js';
+import { axisMax, cottbusSpans, timelineGeometry, timelineSvg } from './viz.js';
+import { VERDICT, MODE, commuteFact, cottbusFact, homeFact, listJoin } from './words.js';
+import {
+  esc, summaryHtml, noticeHtml, localSectionHtml, cottbusSectionHtml, readoutHtml, tableHtml, PERIOD_LABELS,
+} from './render.js';
 import { REFERENCE } from '../reference.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
+const isNum = v => typeof v === 'number' && Number.isFinite(v);
 const form = $('#check');
 const input = $('#address');
 const statusEl = $('#status');
-const summaryEl = $('#summary');
-const errorsEl = $('#errors');
 const guard = createRunGuard();
+const LOCAL = ['work', 'hbf'];
 
-const IDS = ['work', 'hbf', 'cottbus'];
-const VERDICT = { green: 'About the same or better', yellow: 'A bit further', red: 'Much further', none: 'No result' };
-const RATE_LIMITED = 'The free timetable service only answers a few checks per minute. Wait a minute, then check again.';
-const MODES = [
-  ['transit', 'Public transport', 'transit'],
-  ['bike', 'Bike', 'bicycling'],
-  ['walk', 'Walking', 'walking'],
-];
-const RULER_H = { work: 46, hbf: 40, cottbus: 36 };
+// ---- Theme switch: Auto (system), Light, Dark. The inline script in <head> applied it before paint. ----
 
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const signed = d => (d === 0 ? '±0' : `${d > 0 ? '+' : '−'}${Math.abs(d)}`);
-const num = v => typeof v === 'number';
-const dayFmt = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
-const fmtDay = date => dayFmt.format(new Date(`${date}T12:00:00Z`));
+const root = document.documentElement;
+const savedTheme = root.getAttribute('data-theme') || 'auto';
+const themeRadio = $(`#th-${savedTheme}`);
+if (themeRadio) themeRadio.checked = true;
+$('#theme').addEventListener('change', e => {
+  const v = e.target.value;
+  root.setAttribute('data-theme', v);
+  try { localStorage.setItem('lc-theme', v); } catch { /* private mode: the choice just isn't remembered */ }
+});
 
-function mapsUrl(origin, dest, travelmode) {
-  const q = new URLSearchParams({ api: '1', origin, destination: dest.mapsQuery, travelmode });
-  return `https://www.google.com/maps/dir/?${q}`;
-}
+// ---- State ----------------------------------------------------------------------------------------
 
-// ---- Reference values (current home) -------------------------------------------------------
-
-const refCommute = id => Math.min(REFERENCE[id].transit, REFERENCE[id].bike);
-const upcoming = () => {
-  const today = berlinDate(new Date());
-  return COTTBUS.samples.filter(s => s.date > today);
+const S = {
+  query: '',
+  place: null,
+  notice: '',            // a message above the summary (address not found, service busy, missing times)
+  localPhase: 'before',  // 'before' | 'checking' | 'done'
+  local: null,           // { times, failures }
+  cottbusPhase: 'before',
+  cottbus: null,         // { samples, errors }
+  selected: 0,           // Cottbus date shown under the chart
+  runId: 0,              // the check the current results belong to
 };
-function refCottbusAvg() {
-  const ss = upcoming().map(s => ({ ...s, minutes: REFERENCE.cottbus[s.date] }));
-  return compareCottbus(ss, REFERENCE.cottbus)?.refAvg ?? null;
-}
 
-// ---- Destination rows ----------------------------------------------------------------------
+const SPANS = cottbusSpans(COTTBUS.samples, COTTBUS.window.from);
+const SAMPLE = Object.fromEntries(COTTBUS.samples.map(s => [s.date, s]));
+const upcomingSpans = () => {
+  const today = berlinDate(new Date());
+  return SPANS.filter(s => s.date > today);
+};
 
-const view = { work: null, hbf: null, cottbus: null, timeline: null };
-
-function drawRuler(id) {
-  const v = view[id];
-  const slot = $(`#dest-${id} .ruler-slot`);
-  if (!v || !num(v.today)) { slot.innerHTML = ''; return; }
-  const width = Math.max(200, Math.floor(slot.clientWidth));
-  const t = THRESHOLDS[id];
-  slot.innerHTML = rulerSvg({
-    today: v.today, now: v.now, scale: rulerScale(v.today, v.now, t), thresholds: t,
-    state: v.state, width, height: RULER_H[id], label: v.label,
+/** One row per upcoming sample date: current home, new address (if checked), estimate flag, train. */
+function cottbusRows() {
+  const byDate = Object.fromEntries((S.cottbus?.samples ?? []).map(s => [s.date, s]));
+  return upcomingSpans().map(sp => {
+    const n = byDate[sp.date];
+    return {
+      ...sp,
+      ref: REFERENCE.cottbus[sp.date] ?? null,
+      minutes: n?.minutes ?? null,
+      line: n?.line ?? null,
+      boardAt: n?.boardAt ?? null,
+      estimated: SAMPLE[sp.date]?.override === 'luebben',
+      note: SAMPLE[sp.date]?.note ?? null,
+    };
   });
 }
 
-function setDest(id, { state, now = null, today = null, deltaMin = null, basis = '', fresh = false }) {
-  const sec = $(`#dest-${id}`);
-  const name = DESTINATIONS[id].label;
-  sec.dataset.state = state;
-  $('.now', sec).textContent = num(now) ? `${now} min` : '–';
-  $('.vs', sec).textContent = !num(today) ? ''
-    : num(deltaMin) ? `today ${today} min, ${signed(deltaMin)}` : `today ${today} min`;
-  $('.verdict', sec).textContent = state === 'checking' ? 'Checking…'
-    : VERDICT[state] ?? (state === 'off' ? 'Type an address above' : '');
-  $('.basis', sec).textContent = basis;
+function refCottbusAvg() {
+  const rows = cottbusRows();
+  return compareCottbus(rows.map(r => ({ ...r, minutes: r.ref })), REFERENCE.cottbus)?.refAvg ?? null;
+}
 
-  const label = num(now)
-    ? `${name}: new ${now} min, today ${today} min, ${deltaMin === 0 ? 'the same' : `${Math.abs(deltaMin)} min ${deltaMin > 0 ? 'longer' : 'shorter'}`}. ${VERDICT[state] ?? ''}.`
-    : `${name}: today ${today} min.`;
-  view[id] = { today, now, state, label };
-  drawRuler(id);
-  if (fresh) {
-    sec.classList.remove('fresh');
-    void sec.offsetWidth; // restart the slide animation
-    sec.classList.add('fresh');
+/** Cottbus verdict: { cmp } when the light can be lit, otherwise { problem, answered, total }. */
+function cottbusResult() {
+  const samples = S.cottbus?.samples ?? [];
+  const total = samples.length;
+  const answered = samples.filter(s => isNum(s.minutes)).length;
+  if (!total) return { problem: 'over', answered, total };
+  const cmp = compareCottbus(samples, REFERENCE.cottbus);
+  if (!cmp) return { problem: 'failed', answered, total };
+  if (cmp.coverage < COTTBUS.minCoverage) return { problem: 'incomplete', answered, total };
+  return { cmp, answered, total };
+}
+
+// ---- Rendering --------------------------------------------------------------------------------------
+
+function sharedAxisMax() {
+  const values = [], pinned = [];
+  for (const id of LOCAL) {
+    const ref = REFERENCE[id];
+    values.push(ref.transit, ref.bike, ref.walk);
+    const times = S.localPhase === 'done' ? S.local?.times?.[id] : null;
+    const c = times ? commute(times, ref) : null;
+    if (times) values.push(times.transit, times.bike, times.walk);
+    if (c) pinned.push(c.newMin, c.refMin);
+    else pinned.push(quickest(ref).minutes);
   }
+  return axisMax(values, pinned);
 }
 
-function homeLine(id) {
-  const r = REFERENCE[id];
-  return `Current home: ${r.transit} min by public transport, ${r.bike} by bike, ${r.walk} on foot.`;
-}
-
-function resetDests(state = 'off') {
-  setDest('work', { state, today: refCommute('work'), basis: homeLine('work') });
-  setDest('hbf', { state, today: refCommute('hbf'), basis: homeLine('hbf') });
+function summaryItems() {
+  const items = LOCAL.map(id => {
+    const ref = REFERENCE[id];
+    const home = homeFact(quickest(ref));
+    if (S.localPhase === 'checking') return { id, busy: true, word: 'Checking', fact: home };
+    if (S.localPhase !== 'done') return { id, light: null, word: 'Not checked yet', fact: home };
+    const c = commute(S.local.times[id], ref);
+    if (!c) return { id, light: null, word: 'No result', fact: 'Public transport and bike both failed for the new address.' };
+    const light = lightFor(c.deltaMin, THRESHOLDS[id]);
+    return { id, light, word: VERDICT[light], fact: commuteFact(c) };
+  });
   const avg = refCottbusAvg();
-  setDest('cottbus', { state, today: avg, basis: num(avg) ? `Current home: about ${avg} min on average until the end of July.` : '' });
-  for (const id of IDS) $(`#dest-${id} .modes`).innerHTML = '';
-  $('#dest-cottbus .timeline-block').hidden = true;
-  view.timeline = null;
-}
-
-function basisText(c) {
-  if (c.basis === 'bike') return 'Bike only: the public transport lookup failed.';
-  if (c.basis === 'transit') return 'Public transport only: the bike lookup failed.';
-  return 'Faster of public transport and bike.';
-}
-
-const deltas = { work: null, hbf: null, cottbus: null };
-const renderSummary = () => { summaryEl.textContent = summarySentence(deltas); };
-
-function renderLocal(result, place) {
-  for (const id of ['work', 'hbf']) {
-    const c = commute(result.times[id], REFERENCE[id]);
-    deltas[id] = c ? c.deltaMin : null;
-    if (!c) setDest(id, { state: 'none', today: refCommute(id), basis: 'Public transport and bike lookups both failed.' });
-    else setDest(id, { state: lightFor(c.deltaMin, THRESHOLDS[id]), now: c.newMin, today: c.refMin, deltaMin: c.deltaMin, basis: basisText(c), fresh: true });
-
-    const dest = DESTINATIONS[id];
-    $(`#dest-${id} .modes`).innerHTML = MODES.map(([mode, label, gm]) => {
-      const now = result.times[id][mode], ref = REFERENCE[id][mode];
-      const val = num(now) ? `${ref} → ${now} min<span class="d">(${signed(now - ref)})</span>` : `${ref} → no result`;
-      return `<li><span class="m">${label}</span>${val}<a href="${esc(mapsUrl(place.address, dest, gm))}" target="_blank" rel="noopener">Maps</a></li>`;
-    }).join('');
+  const home = isNum(avg) ? homeFact({ minutes: avg }, 'cottbus') : '';
+  if (S.cottbusPhase === 'checking') items.push({ id: 'cottbus', busy: true, word: 'Checking', fact: home });
+  else if (S.cottbusPhase !== 'done') items.push({ id: 'cottbus', light: null, word: 'Not checked yet', fact: home });
+  else {
+    const r = cottbusResult();
+    if (r.cmp) {
+      const light = lightFor(r.cmp.deltaMin, THRESHOLDS.cottbus);
+      items.push({ id: 'cottbus', light, word: VERDICT[light], fact: cottbusFact(r.cmp) });
+    } else {
+      const why = { over: 'All sample dates have passed.', failed: 'No Cottbus date answered.', incomplete: `Only ${r.answered} of ${r.total} dates answered.` }[r.problem];
+      items.push({ id: 'cottbus', light: null, word: r.problem === 'incomplete' ? 'Incomplete' : 'No result', fact: why });
+    }
   }
-  renderSummary();
+  return items;
 }
 
-// ---- Cottbus -------------------------------------------------------------------------------
-
-function renderCottbus(result, place) {
-  const cmp = compareCottbus(result.samples, REFERENCE.cottbus);
-  const answered = result.samples.filter(s => num(s.minutes)).length;
-  const avg = refCottbusAvg();
-  deltas.cottbus = null;
-  if (!result.samples.length) {
-    setDest('cottbus', { state: 'none', today: avg, basis: 'All sample dates (until the end of July 2027) have passed.' });
-  } else if (!cmp) {
-    setDest('cottbus', { state: 'none', today: avg, basis: 'The Cottbus lookups failed. Try again in a minute.' });
-  } else if (cmp.coverage < COTTBUS.minCoverage) {
-    setDest('cottbus', { state: 'none', today: cmp.refAvg, basis: `Incomplete: only ${answered} of ${result.samples.length} dates answered. Try again in a minute.` });
+function renderHead() {
+  let head;
+  const nDates = upcomingSpans().length;
+  const busy = S.localPhase === 'checking' || S.cottbusPhase === 'checking';
+  const working = `Looking up 6 routes to Work and Berlin Hbf, and trips to Cottbus on ${nDates} dates. This usually takes 5 to 15 seconds.`;
+  if (S.place) {
+    // A notice about missing times belongs to this address, so it follows its name.
+    $('#head').innerHTML = `<h2 class="res-title sc" id="res-t">${esc(S.place.address)}</h2>
+      <p class="res-sub">Matched from what you typed: “${esc(S.query)}”. Each light compares this address with the current home.${busy ? ` ${working}` : ''}</p>
+      ${S.notice}${summaryHtml(summaryItems())}`;
+    return;
+  } else if (busy) {
+    head = `<h2 class="res-title sc" id="res-t">Checking “${esc(S.query)}”</h2><p class="res-sub">Looking up the address.</p>`;
   } else {
-    deltas.cottbus = cmp.deltaMin;
-    setDest('cottbus', {
-      state: lightFor(cmp.deltaMin, THRESHOLDS.cottbus), now: cmp.newAvg, today: cmp.refAvg, deltaMin: cmp.deltaMin, fresh: true,
-      basis: `Average of the fastest morning trip on ${cmp.n} weekdays until the end of July, weighted by how long each period lasts.`,
+    head = `<h2 class="res-title sc" id="res-t">The current home, for comparison</h2>
+      <p class="res-sub">Type a flat's address above. Its times will appear next to these, with one light per destination.</p>`;
+  }
+  $('#head').innerHTML = `${S.notice}${head}${summaryHtml(summaryItems())}`;
+}
+
+function renderLocal(grow = false) {
+  const max = sharedAxisMax();
+  for (const id of LOCAL) {
+    const done = S.localPhase === 'done';
+    $(`#slot-${id}`).innerHTML = localSectionHtml(id, {
+      phase: S.localPhase,
+      times: done ? S.local.times[id] : null,
+      failed: done ? S.local.failures.filter(f => f.dest === id).map(f => f.mode) : [],
+      ref: REFERENCE[id],
+      origin: S.place?.address ?? '',
+      max,
+      grow,
     });
   }
-  renderSummary();
-
-  $('#dest-cottbus .modes').innerHTML = `<li><span class="m">Public transport, door to door</span>`
-    + `<a href="${esc(mapsUrl(place.address, DESTINATIONS.cottbus, 'transit'))}" target="_blank" rel="noopener">Maps</a></li>`;
-  view.timeline = { samples: result.samples, place };
-  $('#dest-cottbus .timeline-block').hidden = false;
-  drawTimeline();
-  $('#dest-cottbus .table-slot').innerHTML = cottbusTable(result.samples);
 }
+
+function renderCottbus(grow = false) {
+  const rows = cottbusRows();
+  const r = S.cottbusPhase === 'done' ? cottbusResult() : {};
+  $('#slot-cottbus').innerHTML = cottbusSectionHtml({
+    phase: S.cottbusPhase, rows, cmp: r.cmp ?? null, problem: r.problem ?? null,
+    answered: r.answered ?? 0, total: r.total ?? 0, refAvg: refCottbusAvg(), grow,
+  });
+  S.selected = Math.min(S.selected, Math.max(0, rows.length - 1));
+  drawTimeline();
+  renderReadout();
+  const slot = $('#sec-cottbus .table-slot');
+  if (slot) slot.innerHTML = tableHtml(rows, { origin: S.place?.address ?? '' });
+  wireTimeline();
+}
+
+function renderAll() {
+  renderHead();
+  renderLocal();
+  renderCottbus();
+}
+
+// ---- Cottbus chart: tap, point or use the arrow keys; the panel below shows the chosen date ----------
+
+let drawnWidth = 0;
 
 function drawTimeline() {
-  if (!view.timeline) return;
-  const { samples } = view.timeline;
-  const slot = $('#dest-cottbus .timeline-slot');
-  const width = Math.max(260, Math.floor(slot.clientWidth));
-  const height = width < 480 ? 150 : 170;
-  const g = timelineGeometry(samples, REFERENCE.cottbus, { width, height, window: COTTBUS.window, periods: COTTBUS.periods });
-  const pointLabels = samples.map(s => `${fmtDay(s.date)}: new ${num(s.minutes) ? `${s.minutes} min` : 'no result'}, today ${REFERENCE.cottbus[s.date] ?? '–'} min`);
-  slot.innerHTML = timelineSvg(g, {
-    width, height, pointLabels,
-    label: 'Door-to-door trip to Cottbus on sample weekdays from December to July, new address against current home',
-  });
+  const el = $('#sec-cottbus .tl');
+  if (!el) return;
+  const rows = cottbusRows();
+  if (!rows.length) { el.innerHTML = ''; return; }
+  drawnWidth = el.clientWidth;
+  const g = timelineGeometry(rows, { width: drawnWidth, window: COTTBUS.window, periods: COTTBUS.periods, labels: PERIOD_LABELS });
+  el.innerHTML = timelineSvg(g, { selected: S.selected });
+}
 
-  const tip = $('#dest-cottbus .tip');
-  const show = i => {
-    const s = samples[i], p = g.points[i], ref = REFERENCE.cottbus[s.date];
-    const nowTxt = num(s.minutes) ? `${s.estimated ? '≈' : ''}${s.minutes} min` : 'no result';
-    const diff = num(s.minutes) && num(ref) ? ` (${signed(s.minutes - ref)})` : '';
-    const route = s.line ? `${s.line} from ${s.boardAt ?? 'Berlin'}` : '';
-    tip.innerHTML = `<b>${esc(fmtDay(s.date))}</b><br>New ${esc(nowTxt)}, today ${esc(ref ?? '–')} min${esc(diff)}`
-      + (route ? `<br>${esc(route)}` : '') + (s.note ? `<br><span class="t-note">${esc(s.note)}</span>` : '');
-    const top = Math.min(...[p.yNew, p.yRef].filter(num));
-    tip.style.left = `${Math.min(Math.max(p.x, 120), width - 120)}px`;
-    tip.style.top = `${top}px`;
-    tip.hidden = false;
-    slot.querySelectorAll('.pt').forEach(el => el.classList.toggle('on', Number(el.dataset.i) === i));
+function renderReadout() {
+  const el = $('#sec-cottbus .readout');
+  const row = cottbusRows()[S.selected];
+  if (!el || !row) return;
+  const checked = S.cottbusPhase === 'done' && Boolean(S.place);
+  el.innerHTML = readoutHtml(row, { origin: S.place?.address ?? null, checked });
+}
+
+function select(i) {
+  const n = cottbusRows().length;
+  const next = Math.max(0, Math.min(n - 1, i));
+  if (next === S.selected) return;
+  S.selected = next;
+  drawTimeline();
+  renderReadout();
+}
+
+function wireTimeline() {
+  const el = $('#sec-cottbus .tl');
+  if (!el) return;
+  const pick = e => {
+    const hit = e.target.closest?.('.hit');
+    if (hit) select(Number(hit.dataset.i));
   };
-  const hide = () => {
-    tip.hidden = true;
-    slot.querySelectorAll('.pt.on').forEach(el => el.classList.remove('on'));
-  };
-  slot.querySelectorAll('.pt').forEach(el => {
-    const i = Number(el.dataset.i);
-    el.addEventListener('pointerenter', () => show(i));
-    el.addEventListener('pointerdown', () => show(i));
-    el.addEventListener('focus', () => show(i));
-    el.addEventListener('pointerleave', hide);
-    el.addEventListener('blur', hide);
+  el.addEventListener('pointerdown', pick);
+  el.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') pick(e); });
+  el.addEventListener('keydown', e => {
+    const last = cottbusRows().length - 1;
+    const to = { ArrowRight: S.selected + 1, ArrowLeft: S.selected - 1, Home: 0, End: last }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    select(to);
   });
 }
 
-function cottbusTable(samples) {
-  const groups = [];
-  for (const s of samples) {
-    const last = groups[groups.length - 1];
-    if (last && last.note === s.note) last.items.push(s);
-    else groups.push({ note: s.note, items: [s] });
+// ---- Notices ------------------------------------------------------------------------------------
+
+const RATE_LIMITED = 'The timetable service answers a limited number of requests per minute. Wait about a minute before trying again.';
+
+function localNotice() {
+  const failures = S.local?.failures ?? [];
+  if (!failures.length) return '';
+  const modes = [...new Set(failures.map(f => f.mode))];
+  const title = modes.length === 1 ? `${MODE[modes[0]].name} times are missing` : 'Some times are missing';
+  const what = listJoin(failures.map(f => `${MODE[f.mode].lower} to ${DESTINATIONS[f.dest].label}`));
+  // What the missing times do to each light, one sentence per effect ("The Work and Berlin Hbf lights ...").
+  // Key: null = light not lit, otherwise the one mode it compares.
+  const byEffect = new Map();
+  for (const id of LOCAL) {
+    const c = commute(S.local.times[id], REFERENCE[id]);
+    if (c && c.basis === 'best') continue;
+    const key = c ? c.basis : null;
+    byEffect.set(key, [...(byEffect.get(key) ?? []), DESTINATIONS[id].label]);
   }
-  const body = groups.map(g => `
-    <tbody>
-      ${g.note ? `<tr class="period-head"><th colspan="4" scope="rowgroup">${esc(g.note)}</th></tr>` : ''}
-      ${g.items.map(s => {
-        const ref = REFERENCE.cottbus[s.date];
-        const now = num(s.minutes) ? `${s.estimated ? '≈' : ''}${s.minutes} min` : '–';
-        const diff = num(s.minutes) && num(ref) ? signed(s.minutes - ref) : '–';
-        const route = s.line ? `${s.line} from ${s.boardAt ?? 'Berlin'}` : '';
-        return `<tr><th scope="row">${esc(fmtDay(s.date))}<span class="route">${esc(route)}</span></th>
-          <td class="num">${esc(now)}</td><td class="num">${num(ref) ? `${ref} min` : '–'}</td><td class="num">${esc(diff)}</td></tr>`;
-      }).join('')}
-    </tbody>`).join('');
-  return `<table><thead><tr><th>Day and route</th><th class="num">New</th><th class="num">Today</th><th class="num">Difference</th></tr></thead>${body}</table>`;
+  const effects = [...byEffect].map(([mode, names]) => {
+    const many = names.length > 1;
+    const verb = mode === null ? `${many ? 'are' : 'is'} not lit` : `${many ? 'compare' : 'compares'} ${MODE[mode].lower} only`;
+    return `The ${listJoin(names)} ${many ? 'lights' : 'light'} ${verb}.`;
+  });
+  const limited = failures.some(f => /rate-limited/.test(f.message));
+  const body = `<p>No answer for ${esc(what)}.${limited ? ` ${RATE_LIMITED}` : ''} ${esc(effects.join(' '))}</p>`;
+  const label = modes.length === 1 ? `Try ${MODE[modes[0]].lower} again` : 'Try again';
+  return noticeHtml({ title, body, actions: [{ label, attrs: 'data-retry="local"' }] });
 }
 
-// ---- Errors and status ---------------------------------------------------------------------
-
-function setStatus(text, kind = '') {
-  statusEl.textContent = text;
-  statusEl.dataset.kind = kind;
+function geocodeNotice(err, query) {
+  if (err instanceof NotFoundError && err.closest) {
+    return noticeHtml({
+      role: 'alert',
+      title: `No address found for “${query}”`,
+      body: `<p>The closest match in Berlin and Brandenburg is <b>${esc(err.closest)}</b>.</p>`,
+      actions: [{ label: `Check ${err.closest}`, attrs: `data-use="${esc(err.closest)}"` }],
+      after: '<p class="hint">Or change the address above. Street name and house number work best.</p>',
+    });
+  }
+  if (err instanceof NotFoundError) {
+    return noticeHtml({
+      role: 'alert',
+      title: `No address found for “${query}”`,
+      body: '<p>Nothing matched in Berlin or Brandenburg. Check the spelling or add the postcode. Street name and house number work best.</p>',
+    });
+  }
+  if (err instanceof RateLimitError) {
+    return noticeHtml({
+      role: 'alert',
+      title: 'The timetable service is busy',
+      body: '<p>It answers a limited number of requests per minute, and that limit was reached. Wait about a minute, then check again.</p>',
+      actions: [{ label: 'Check again', attrs: 'data-again' }],
+    });
+  }
+  return noticeHtml({
+    role: 'alert',
+    title: 'The timetable service did not answer',
+    body: `<p>${esc(err?.message ?? String(err))}. Try again in a minute.</p>`,
+    actions: [{ label: 'Check again', attrs: 'data-again' }],
+  });
 }
 
-function renderErrors(list) {
-  const limited = list.some(e => e.includes('rate-limited'));
-  const rest = list.filter(e => !e.includes('rate-limited'));
-  errorsEl.innerHTML = [...(limited ? [RATE_LIMITED] : []), ...rest].map(e => `<li>${esc(e)}</li>`).join('');
+// ---- A check -------------------------------------------------------------------------------------
+
+function setStatus(text) { statusEl.textContent = text; }
+
+function statusSummary() {
+  return summaryItems().map(it => `${DESTINATIONS[it.id].label}: ${it.word.toLowerCase()}.`).join(' ');
 }
 
-// ---- A check -------------------------------------------------------------------------------
+const allFailed = message => ({
+  times: Object.fromEntries(LOCAL.map(id => [id, { transit: null, bike: null, walk: null }])),
+  failures: LOCAL.flatMap(dest => ['transit', 'bike', 'walk'].map(mode => ({ dest, mode, message }))),
+});
 
 async function run(query) {
   // The button stays usable: a new check simply replaces the running one.
   const id = guard.start();
-  Object.assign(deltas, { work: null, hbf: null, cottbus: null });
-  summaryEl.textContent = '';
-  renderErrors([]);
-  resetDests('checking');
-  setStatus('Looking up the address…');
+  Object.assign(S, { runId: id, query, place: null, notice: '', localPhase: 'checking', local: null, cottbusPhase: 'checking', cottbus: null, selected: 0 });
+  renderAll();
+  setStatus(`Checking ${query}.`);
 
   let place;
   try {
     place = await geocode(query);
   } catch (err) {
     if (!guard.isCurrent(id)) return;
-    resetDests('off');
-    if (err instanceof NotFoundError && err.closest) {
-      setStatus('Couldn’t find that address. Closest match: ', 'error');
-      const use = document.createElement('button');
-      use.type = 'button';
-      use.textContent = err.closest;
-      use.addEventListener('click', () => { input.value = err.closest; run(err.closest); });
-      statusEl.append(use);
-    } else {
-      setStatus(err instanceof NotFoundError
-        ? 'Couldn’t find that address in Berlin or Brandenburg. Try adding the postcode.'
-        : err instanceof RateLimitError ? RATE_LIMITED
-        : `The timetable service didn’t answer (${err.message}). Try again in a minute.`, 'error');
-    }
+    Object.assign(S, { localPhase: 'before', cottbusPhase: 'before', notice: geocodeNotice(err, query) });
+    renderAll();
+    setStatus(err instanceof NotFoundError ? `No address found for ${query}.` : 'The timetable service did not answer.');
     return;
   }
   if (!guard.isCurrent(id)) return;
-  setStatus(`Checking: ${place.address}`);
+  S.place = place;
+  renderHead();
+  renderLocal();
+  renderCottbus();
 
-  const errors = [];
-  const local = checkPlace(place).then(r => {
-    if (!guard.isCurrent(id)) return;
-    renderLocal(r, place);
-    errors.push(...r.errors);
-    renderErrors(errors);
-  });
-  const cottbus = checkCottbus(place).then(c => {
-    if (!guard.isCurrent(id)) return;
-    renderCottbus(c, place);
-    errors.push(...c.errors);
-    renderErrors(errors);
-  });
-  const settled = await Promise.allSettled([local, cottbus]);
+  const local = checkPlace(place)
+    .catch(err => allFailed(String(err?.message ?? err)))
+    .then(r => {
+      if (!guard.isCurrent(id)) return;
+      Object.assign(S, { local: r, localPhase: 'done' });
+      S.notice = localNotice();
+      renderLocal(true);
+      renderHead();
+    });
+  const cottbus = checkCottbus(place)
+    .catch(err => ({ samples: upcomingSpans().map(s => ({ date: s.date, days: s.days, minutes: null })), errors: [String(err?.message ?? err)] }))
+    .then(c => {
+      if (!guard.isCurrent(id)) return;
+      Object.assign(S, { cottbus: c, cottbusPhase: 'done' });
+      renderCottbus(true);
+      renderHead();
+    });
+  await Promise.all([local, cottbus]);
   if (!guard.isCurrent(id)) return;
-  setStatus(`Checked: ${place.address}`);
-  settled.forEach((s, i) => {
-    if (s.status !== 'rejected') return;
-    const ids = i === 0 ? ['work', 'hbf'] : ['cottbus'];
-    for (const d of ids) setDest(d, { state: 'none', today: view[d]?.today, basis: String(s.reason?.message ?? s.reason) });
-  });
+  setStatus(`Checked ${place.address}. ${statusSummary()}`);
+}
+
+/** Ask again only for the Work/Hbf lookups that failed, keep the rest. */
+async function retryLocal(button) {
+  const id = S.runId; // a new check makes this retry stale; the running check stays current
+  const only = S.local.failures.map(f => [f.dest, f.mode]);
+  disableRetry(button);
+  setStatus('Trying the missing times again.');
+  const r = await checkPlace(S.place, { only });
+  if (!guard.isCurrent(id)) return;
+  for (const dest of LOCAL) {
+    for (const [mode, v] of Object.entries(r.times[dest])) if (isNum(v)) S.local.times[dest][mode] = v;
+  }
+  S.local.failures = r.failures;
+  S.notice = localNotice();
+  renderLocal(true);
+  renderHead();
+  setStatus(r.failures.length ? 'Some times are still missing.' : `All times are in. ${statusSummary()}`);
+}
+
+/** Ask again only for the Cottbus dates that got no answer. */
+async function retryCottbus(button) {
+  const id = S.runId;
+  const missing = new Set(S.cottbus.samples.filter(s => !isNum(s.minutes)).map(s => s.date));
+  disableRetry(button);
+  setStatus('Trying the missing Cottbus dates again.');
+  const c = await checkCottbus(S.place, { samples: COTTBUS.samples.filter(s => missing.has(s.date)) });
+  if (!guard.isCurrent(id)) return;
+  const byDate = Object.fromEntries(c.samples.map(s => [s.date, s]));
+  S.cottbus.samples = S.cottbus.samples.map(s => (isNum(byDate[s.date]?.minutes) ? byDate[s.date] : s));
+  renderCottbus(true);
+  renderHead();
+  setStatus(statusSummary());
+}
+
+function disableRetry(button) {
+  document.querySelectorAll(`[data-retry="${button.dataset.retry}"]`).forEach(b => { b.disabled = true; b.textContent = 'Trying again'; });
 }
 
 form.addEventListener('submit', e => {
   e.preventDefault();
   const q = input.value.trim();
   if (q) run(q);
+  else input.focus();
 });
 
-// Rulers and timeline are drawn at real pixel width, so redraw when the layout changes.
-// Only width matters; height changes (results appearing) must not restart the slide animation.
-let frame = 0, lastWidth = 0;
-new ResizeObserver(([entry]) => {
-  const w = Math.round(entry.contentRect.width);
-  if (w === lastWidth) return;
-  lastWidth = w;
+document.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.use) { input.value = b.dataset.use; run(b.dataset.use); }
+  else if ('again' in b.dataset) run(S.query || input.value.trim());
+  else if (b.dataset.retry === 'local' && S.place && S.local) retryLocal(b);
+  else if (b.dataset.retry === 'cottbus' && S.place && S.cottbus) retryCottbus(b);
+});
+
+// The chart is drawn at its real pixel width (12 px text at any size), so redraw when the width changes.
+let frame = 0;
+new ResizeObserver(() => {
   cancelAnimationFrame(frame);
   frame = requestAnimationFrame(() => {
-    IDS.forEach(id => $(`#dest-${id}`).classList.remove('fresh'));
-    IDS.forEach(drawRuler);
-    drawTimeline();
+    const el = $('#sec-cottbus .tl');
+    if (el && el.clientWidth !== drawnWidth) drawTimeline();
   });
 }).observe($('main'));
 
-resetDests('off');
-$('#measured').textContent =
-  `Today’s times were measured on ${new Date(`${REFERENCE.measured}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}. Work and Hbf: next working day at 08:30 (2027 timetable). Cottbus: fastest trip from ${COTTBUS.departure} on each sample day.`;
+// ---- First paint: the current home's times as context --------------------------------------------
+
+renderAll();
+const measured = new Date(`${REFERENCE.measured}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+$('#measured').textContent = 'All times are door to door, in minutes. '
+  + `Work and Berlin Hbf: public transport is the fastest connection leaving at ${LOCAL_DEPARTURE.time} on the next working day in the 2027 timetable (VBB planner); bike and walking are OpenStreetMap routes. `
+  + `Cottbus: the fastest public transport trip leaving at ${COTTBUS.departure} on each sample date. `
+  + `The current home's times were measured on ${measured}.`;

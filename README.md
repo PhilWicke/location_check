@@ -22,6 +22,14 @@ Each light compares the new address with today's home. For work and Hbf the comp
 
 Limits live in `src/config.js`.
 
+## Reading the page
+
+- Every number says what it is: a total is always "N min" at the end of a bar or in a receipt; a difference is always "N min longer" or "N min shorter".
+- Each light has a receipt that names both sides and the way of travel each one used (for example 33 min by public transport from the new address, minus 15 min by bike from the current home, Difference 18 min longer), a reason line naming the limit that decided it, and the limits with the active one in bold.
+- Public transport, bike and walking each get a pair of bars on one shared minute axis: thin grey for the current home, thick ink for the new address, hatched where the new address takes longer. The two bars the light compares are tagged "quickest".
+- Cottbus is a step chart over the sample dates (each step as wide as the days it stands for), with the closure periods behind it and estimated times as hollow dots. Tap, point or use the arrow keys to see one date below the chart; all dates are also in a table.
+- Theme: Auto (follows the system), Light or Dark, remembered in the browser (`localStorage` key `lc-theme`).
+
 ## Data
 
 No API keys, no accounts, no costs.

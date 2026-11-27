@@ -1,157 +1,98 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rulerScale, xOf, summarySentence, timelineGeometry } from '../src/viz.js';
-
-const T = { green: 3, yellow: 10 };
-
-test('scale for a 21-minute commute is 0..40 in steps of 10', () =>
-  assert.deepEqual(rulerScale(21, 16, T), { min: 0, max: 40, step: 10 }));
-
-test('scale grows to fit the new value', () =>
-  assert.deepEqual(rulerScale(15, 70, T), { min: 0, max: 90, step: 10 }));
-
-test('scale without a new value still covers today + the yellow limit', () =>
-  assert.deepEqual(rulerScale(21, null, T), { min: 0, max: 40, step: 10 }));
-
-test('cottbus scale starts near the data', () =>
-  assert.deepEqual(rulerScale(131, 117, { green: 5, yellow: 15 }), { min: 60, max: 180, step: 30 }));
-
-test('xOf maps linearly and clamps to the track', () => {
-  const s = { min: 0, max: 40, step: 10 };
-  assert.equal(xOf(20, s, 400), 200);
-  assert.equal(xOf(-5, s, 400), 0);
-  assert.equal(xOf(55, s, 400), 400);
-});
-
-test('summary names each destination', () =>
-  assert.equal(summarySentence({ work: 12, hbf: 11, cottbus: -8 }),
-    'Compared with today: 12 min longer to work, 11 min longer to Hbf, 8 min shorter to Cottbus.'));
-
-test('summary says the same for 0 and skips null', () => {
-  assert.equal(summarySentence({ work: 0, hbf: null, cottbus: -8 }),
-    'Compared with today: the same time to work, 8 min shorter to Cottbus.');
-  assert.equal(summarySentence({ work: null, hbf: null, cottbus: null }), '');
-});
-
-test('timeline maps dates and minutes', () => {
-  const samples = [
-    { date: '2026-12-01', minutes: 104, estimated: false },
-    { date: '2026-12-15', minutes: 147, estimated: true },
-    { date: '2027-01-05', minutes: 114, estimated: false },
-  ];
-  const ref = { '2026-12-01': 108, '2026-12-15': 160, '2027-01-05': 130 };
-  const g = timelineGeometry(samples, ref, {
-    width: 600, height: 160,
-    window: { from: '2026-11-27', to: '2027-07-31' },
-    periods: [{ from: '2026-12-13', to: '2026-12-23', kind: 'extended' }],
-  });
-  const [a, b, c] = g.points;
-  assert.ok(a.x > 0 && a.x < b.x && b.x < c.x && c.x < 600);
-  assert.ok(b.yRef < a.yRef, 'more minutes sit higher');
-  assert.equal(b.estimated, true);
-  assert.equal(g.bands[0].kind, 'extended');
-  assert.ok(g.bands[0].x0 < b.x && b.x < g.bands[0].x1);
-  assert.ok(g.yTicks.length >= 2);
-  assert.deepEqual(g.months.slice(0, 2).map(m => m.label), ['Dec', 'Jan']);
-});
-
-test('timeline keeps missing values as null', () => {
-  const g = timelineGeometry([{ date: '2027-01-05', minutes: null }], { '2027-01-05': 130 }, {
-    width: 600, height: 160, window: { from: '2026-11-27', to: '2027-07-31' }, periods: [],
-  });
-  assert.equal(g.points[0].yNew, null);
-  assert.equal(typeof g.points[0].yRef, 'number');
-});
-
-import { rulerSvg, timelineSvg } from '../src/viz.js';
-
-const S = { min: 0, max: 40, step: 10 };
-const attr = (svg, cls, name) => Number(svg.match(new RegExp(`class="[^"]*\\b${cls}\\b[^"]*"[^>]*\\b${name}="([\\d.]+)"`))?.[1]);
-
-test('ruler without a new value draws no dot', () => {
-  const svg = rulerSvg({ today: 21, now: null, scale: S, thresholds: T, state: 'none', width: 400, height: 44, label: 'Work' });
-  assert.ok(!svg.includes('<circle'));
-  assert.ok(svg.includes('class="today"'));
-});
-
-test('segment runs left when new is shorter', () => {
-  const svg = rulerSvg({ today: 21, now: 16, scale: S, thresholds: T, state: 'green', width: 400, height: 44, label: 'Work' });
-  assert.ok(attr(svg, 'seg', 'x2') < attr(svg, 'seg', 'x1'));
-  assert.match(svg, /class="seg s-green"/);
-  assert.match(svg, /class="dot s-green"/);
-});
-
-test('ruler has an accessible label and three bands', () => {
-  const svg = rulerSvg({ today: 21, now: 33, scale: S, thresholds: T, state: 'red', width: 400, height: 44,
-    label: 'Work: 33 min, today 21 min <x>' });
-  assert.match(svg, /role="img"/);
-  assert.match(svg, /aria-label="Work: 33 min, today 21 min &lt;x&gt;"/);
-  assert.equal((svg.match(/class="band b\d"/g) ?? []).length, 3);
-});
-
-const W = { width: 600, height: 160, window: { from: '2026-11-27', to: '2027-07-31' }, periods: [{ from: '2027-04-19', to: '2027-07-09', kind: 'gruenau' }] };
-const samples5 = [
-  { date: '2027-01-05', minutes: 104 }, { date: '2027-01-19', minutes: 110 }, { date: '2027-02-09', minutes: null },
-  { date: '2027-02-23', minutes: 114, estimated: true }, { date: '2027-03-16', minutes: 120 },
-];
-const ref5 = { '2027-01-05': 130, '2027-01-19': 130, '2027-02-09': 130, '2027-02-23': 130, '2027-03-16': 130 };
-
-test('timeline breaks the line at missing dates and hollows estimates', () => {
-  const svg = timelineSvg(timelineGeometry(samples5, ref5, W), { width: 600, height: 160, label: 'Cottbus' });
-  assert.equal((svg.match(/class="new-line"/g) ?? []).length, 2);
-  assert.equal((svg.match(/class="ref-line"/g) ?? []).length, 1);
-  assert.equal((svg.match(/class="dot new est"/g) ?? []).length, 1);
-  assert.equal((svg.match(/class="dot new"/g) ?? []).length, 3);
-});
-
-test('timeline points are focusable for tooltips and hatched bands use a pattern', () => {
-  const svg = timelineSvg(timelineGeometry(samples5, ref5, W), { width: 600, height: 160, label: 'Cottbus' });
-  assert.equal((svg.match(/tabindex="0"/g) ?? []).length, 5);
-  assert.match(svg, /<pattern id="hatch"/);
-  assert.match(svg, /class="band band-gruenau"/);
-});
-
-import { readFileSync } from 'node:fs';
+import { axisMax, axisTicks, barParts, cottbusSpans, timelineGeometry, timelineSvg } from '../src/viz.js';
 import { COTTBUS } from '../src/config.js';
 
-test('timeline hit areas do not overlap and contain their own point', () => {
-  const samples = COTTBUS.samples.map(s => ({ date: s.date, minutes: 120 }));
-  const ref = Object.fromEntries(COTTBUS.samples.map(s => [s.date, 130]));
-  for (const width of [320, 600, 1000]) {
-    const g = timelineGeometry(samples, ref, { width, height: 160, window: COTTBUS.window, periods: [] });
-    const svg = timelineSvg(g, { width, height: 160, label: 'x' });
-    const rects = [...svg.matchAll(/class="hit" x="([\d.-]+)" y="[\d.]+" width="([\d.]+)"/g)]
-      .map(m => [Number(m[1]), Number(m[1]) + Number(m[2])]);
-    assert.equal(rects.length, samples.length);
-    rects.forEach(([x0, x1], i) => {
-      assert.ok(x0 <= g.points[i].x && g.points[i].x <= x1, `point ${i} inside its own area at ${width}px`);
-      if (i) assert.ok(rects[i - 1][1] <= x0 + 0.11, `areas ${i - 1} and ${i} overlap at ${width}px`);
-    });
-  }
+// ---- Work / Hbf bars --------------------------------------------------------------------------
+
+test('the shared axis is a round number of minutes above every value', () => {
+  assert.equal(axisMax([21, 15, 31, 13, 16, 38]), 45); // current home only
+  assert.equal(axisMax([21, 15, 31, 13, 16, 38, 33, 36, 102, 24, 36, 104]), 120); // Karl-Marx-Str. 100
+  assert.equal(axisMax([21, 15, 31, 13, 16, 38, 22, 16, 45, 8, 11, 20]), 45); // Pariser Platz 1
 });
 
-// WCAG relative luminance contrast between two hex colours.
-const lum = hex => {
-  const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
-    .map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-};
-const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
-const tokens = block => Object.fromEntries([...block.matchAll(/--([\w-]+):\s*(#[0-9a-fA-F]{6})/g)].map(m => [m[1], m[2]]));
+test('values tagged "quickest" stay in the left part of the axis, so their tag fits', () => {
+  assert.equal(axisMax([40, 50, 60], [40]), 90);
+  assert.equal(axisMax([33, 102], [33, 15]), 120);
+});
 
-test('timeline today line keeps 3:1 against the page and the closure bands, light and dark', () => {
-  const css = readFileSync(new URL('../style.css', import.meta.url), 'utf8');
-  const light = tokens(css.slice(css.indexOf(':root'), css.indexOf('@media (prefers-color-scheme: dark)')));
-  const dark = { ...light, ...tokens(css.slice(css.indexOf('@media (prefers-color-scheme: dark)'))) };
-  for (const [mode, t] of [['light', light], ['dark', dark]]) {
-    for (const bg of ['paper', 'tl-extended', 'tl-tunnel']) {
-      assert.ok(t['ref-line'] && t[bg], `${mode}: tokens --ref-line and --${bg} exist`);
-      assert.ok(contrast(t['ref-line'], t[bg]) >= 3, `${mode}: --ref-line vs --${bg} is ${contrast(t['ref-line'], t[bg]).toFixed(2)}`);
+test('axis ticks every 15 min up to 60, every 30 above', () => {
+  assert.deepEqual(axisTicks(45), [0, 15, 30, 45]);
+  assert.deepEqual(axisTicks(120), [0, 30, 60, 90, 120]);
+});
+
+test('a longer new bar is solid up to the home time and hatched beyond', () => {
+  assert.deepEqual(barParts(33, 21, 120), { width: 27.5, solid: 63.64, longer: true });
+  assert.deepEqual(barParts(8, 13, 45), { width: 17.78, solid: 100, longer: false });
+  assert.deepEqual(barParts(21, null, 45), { width: 46.67, solid: 100, longer: false });
+});
+
+// ---- Cottbus step chart ------------------------------------------------------------------------
+
+const spans = cottbusSpans(COTTBUS.samples, COTTBUS.window.from);
+
+test('each sample covers the run of days it stands for, back to back over the window', () => {
+  assert.deepEqual(spans.slice(0, 2).map(s => [s.date, s.a, s.b, s.from, s.to]),
+    [['2026-12-01', 0, 16, '2026-11-27', '2026-12-12'], ['2026-12-15', 16, 27, '2026-12-13', '2026-12-23']]);
+  spans.forEach((s, i) => { if (i) assert.equal(s.a, spans[i - 1].b); });
+  assert.equal(spans[spans.length - 1].to, COTTBUS.window.to);
+});
+
+const LABELS = { extended: 'Bus', tunnel: 'Single track', gruenau: 'Grünauer Kreuz' };
+const ref = { '2026-12-01': 108, '2026-12-15': 160, '2027-01-05': 130, '2027-01-12': 154 };
+const rows = spans.slice(0, 4).map((s, i) => ({
+  ...s, ref: ref[s.date], minutes: [96, 144, null, 138][i], estimated: s.date === '2026-12-15' || s.date === '2027-01-12',
+}));
+const geo = width => timelineGeometry(rows, { width, window: COTTBUS.window, periods: COTTBUS.periods, labels: LABELS });
+
+test('closure bands line up with the samples that stand for them', () => {
+  const g = geo(600);
+  const bus = g.bands.find(b => b.kind === 'extended');
+  assert.equal(bus.x0, g.hits[1].x0);
+  assert.equal(bus.x1, g.hits[1].x1);
+  assert.equal(bus.est, true);
+  assert.equal(g.bands.find(b => b.kind === 'tunnel').est, false);
+});
+
+test('a missing value breaks the new-address line; estimates are marked on the dots', () => {
+  const g = geo(600);
+  assert.equal((g.newPath.match(/M/g) ?? []).length, 2);
+  assert.equal((g.refPath.match(/M/g) ?? []).length, 1);
+  assert.deepEqual(g.dots.filter(d => d.series === 'new').map(d => d.est), [false, true, true]);
+  assert.deepEqual(g.dots.filter(d => d.series === 'ref').map(d => d.est), [false, true, false, true]);
+});
+
+test('more minutes sit higher; gridlines every 30 min', () => {
+  const g = geo(600);
+  const [a, b] = g.dots.filter(d => d.series === 'ref');
+  assert.ok(b.y < a.y);
+  assert.ok(g.yTicks.length >= 2 && g.yTicks.every(t => t.v % 30 === 0));
+});
+
+test('period labels never overlap and stay inside the chart, from 280 to 1000 px', () => {
+  const full = cottbusSpans(COTTBUS.samples, COTTBUS.window.from).map(s => ({ ...s, ref: 130, minutes: 120, estimated: false }));
+  for (const width of [280, 320, 358, 600, 1000]) {
+    const g = timelineGeometry(full, { width, window: COTTBUS.window, periods: COTTBUS.periods, labels: LABELS });
+    assert.equal(g.labels.length, 4, `all four labels shown at ${width}px`);
+    for (const L of g.labels) assert.ok(L.x >= 0 && L.x + L.w <= width, `label inside at ${width}px`);
+    for (const A of g.labels) for (const B of g.labels) {
+      if (A !== B && A.lane === B.lane) assert.ok(A.x + A.w <= B.x || B.x + B.w <= A.x, `${A.text} and ${B.text} overlap at ${width}px`);
     }
   }
 });
 
-test('the note under the timeline makes no relative timing claim', () => {
-  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  assert.ok(!/after the first week/i.test(html));
+test('tap areas are back to back and cover every sample', () => {
+  const g = geo(320);
+  assert.equal(g.hits.length, rows.length);
+  g.hits.forEach((h, i) => { assert.ok(h.x1 > h.x0); if (i) assert.equal(h.x0, g.hits[i - 1].x1); });
+});
+
+test('the chart draws with CSS classes only, hollow dots for estimates, a highlight for the chosen date', () => {
+  const svg = timelineSvg(geo(600), { selected: 1 });
+  assert.ok(!/#[0-9a-f]{3,6}\b/i.test(svg), 'no hard-coded colours');
+  assert.equal((svg.match(/class="dot dot-new est"/g) ?? []).length, 2);
+  assert.match(svg, /<pattern id="tl-hatch"/);
+  assert.match(svg, /class="hl"/);
+  assert.equal((svg.match(/class="hit"/g) ?? []).length, 4);
+  assert.match(svg, /aria-hidden="true"/);
 });

@@ -38,3 +38,23 @@ test('checkAddress rejects when the address is not found', async () => {
   const f = stubFetch([['/locations', []]]);
   await assert.rejects(checkAddress('asdfghjkl', { fetchFn: f, now: NOW }), { name: 'NotFoundError' });
 });
+
+import { checkPlace } from '../src/check.js';
+const placeObj = { address: 'Pariser Platz 1, Berlin-Mitte', lat: 52.5163, lon: 13.3777 };
+
+test('checkPlace lists each failed lookup as destination, mode and reason', async () => {
+  const f = stubFetch([['/journeys', journeys], ['/routed-foot/', osrm], ['/routed-bike/', {}, 503]]);
+  const r = await checkPlace(placeObj, { fetchFn: f, now: NOW });
+  assert.deepEqual(r.failures.map(x => [x.dest, x.mode]), [['work', 'bike'], ['hbf', 'bike']]);
+  assert.match(r.failures[0].message, /503/);
+  assert.equal(r.errors.length, 2, 'the plain error lines stay for tools/make-reference.js');
+});
+
+test('checkPlace can run only some lookups, for a retry', async () => {
+  const f = stubFetch([['/journeys', journeys], ['/routed-', osrm]]);
+  const r = await checkPlace(placeObj, { fetchFn: f, now: NOW, only: [['work', 'bike'], ['hbf', 'bike']] });
+  assert.equal(f.calls.length, 2);
+  assert.ok(f.calls.every(u => u.includes('/routed-bike/')));
+  assert.deepEqual(r.times, { work: { transit: null, bike: 10, walk: null }, hbf: { transit: null, bike: 10, walk: null } });
+  assert.deepEqual(r.failures, []);
+});
