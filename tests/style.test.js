@@ -76,3 +76,10 @@ test('controls are at least 44 px tall', () => {
 test('the page shows no middle-dot strings', () => {
   assert.ok(!html.includes('·'));
 });
+
+test('dark mode: closure bands stand out from the page and the home line still reads on them', () => {
+  assert.ok(contrast(dark.band, dark.page) >= 1.3, `band/page ${contrast(dark.band, dark.page).toFixed(2)}`);
+  assert.ok(contrast(dark.home, dark.band) >= 3.4);
+  assert.match(css, /\.tl-svg \.hl \{[^}]*fill-opacity:[^}]*\}/);
+  assert.doesNotMatch(css, /\.tl-svg \.hl \{[^}]*stroke: var\(--ink\)/);
+});

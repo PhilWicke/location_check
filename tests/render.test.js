@@ -17,7 +17,7 @@ test('Work: the verdict names the light, the reason and both sides of the compar
   const h = local('work');
   has(h, 'Work Most important of the three Much longer Red: 18 min longer is over the 10 min limit for yellow.');
   has(h, 'Quickest way from the new address 33 min by public transport');
-  has(h, 'Quickest way from the current home − minus 15 min by bike');
+  has(h, 'Quickest way from the current home 15 min by bike');
   has(h, 'Difference 18 min longer');
   assert.match(h, /aria-label="Red light"/);
 });
@@ -49,13 +49,13 @@ test('Hbf: the active band of the limits is bold', () => {
   const h = local('hbf');
   assert.match(h, /<b>up to 15 min longer is yellow<\/b>/);
   has(h, 'Berlin Hbf Second in importance Slightly longer');
-  has(h, 'Quickest way from the current home − minus 13 min by public transport');
+  has(h, 'Quickest way from the current home 13 min by public transport');
 });
 
 test('bike failed: the receipt and the rule both say only public transport is compared', () => {
   const h = local('work', { times: { transit: 33, bike: null, walk: 102 }, failed: ['bike'] });
   has(h, 'Public transport from the new address 33 min');
-  has(h, 'Public transport from the current home − minus 21 min');
+  has(h, 'Public transport from the current home 21 min');
   has(h, 'Only public transport is compared, because the bike time for the new address is missing.');
   assert.ok(!text(h).includes('quicker of public transport and bike'));
   has(h, 'No answer from bike routing');
@@ -96,11 +96,18 @@ test('Cottbus: averages in a receipt and the weighting explained', () => {
   const h = cottbusSectionHtml({ phase: 'done', rows, cmp, refAvg: 131 });
   has(h, 'Cottbus Hbf Least important. A regular trip, public transport only Similar or shorter Green: 8 min shorter than from the current home.');
   has(h, 'Average trip from the new address 123 min');
-  has(h, 'Average trip from the current home − minus 131 min');
+  has(h, 'Average trip from the current home 131 min');
   has(h, 'Difference 8 min shorter');
   has(h, 'Average of 18 sample weekdays, 1 Dec 2026 to 27 Jul 2027. Each date counts for the number of days it stands for');
   has(h, 'Bus: 13 to 23 Dec 2026 and 8 to 15 Jan 2027');
   has(h, 'the train to Lübben plus 70 min by rail replacement bus');
+  has(h, 'Every Cottbus time from 13 Dec 2026 on already includes the detour.');
+  has(h, 'The RE20, which some trips on this page use, is not listed as affected.');
+});
+
+test('receipts print both totals as plain times, with no minus sign before the home value', () => {
+  const all = [local('work'), local('hbf'), cottbusSectionHtml({ phase: 'done', rows, cmp, refAvg: 131 })].join(' ');
+  assert.doesNotMatch(text(all), /−|minus/);
 });
 
 test('Cottbus: too few answers leave the light off and say how many came back', () => {
@@ -134,6 +141,13 @@ test('Cottbus table: 18 dates, estimates flagged on both sides', () => {
   assert.equal((h.match(/class="est"/g) ?? []).length, 4);
   has(h, 'RE20 from Königs Wusterhausen');
   has(h, '16 days');
+});
+
+test('Cottbus table: every cell is labelled on phones, and one Maps link sits under the table', () => {
+  const h = tableHtml(rows, { origin: ORIGIN });
+  assert.equal((h.match(/class="d-train" data-k="Main train, new address"/g) ?? []).length, 18);
+  assert.equal((h.match(/<a /g) ?? []).length, 1);
+  assert.match(h, /<\/table>[\s\S]*<a [^>]*destination=Cottbus\+Hauptbahnhof/);
 });
 
 test('summary rows give both totals and the modes, sized by rank', () => {

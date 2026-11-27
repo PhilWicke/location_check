@@ -222,12 +222,14 @@ function select(i) {
 function wireTimeline() {
   const el = $('#sec-cottbus .tl');
   if (!el) return;
+  // A finger keeps its pointer captured on the first rect, so read what is under it instead of e.target.
   const pick = e => {
-    const hit = e.target.closest?.('.hit');
+    const under = document.elementFromPoint(e.clientX, e.clientY) ?? e.target;
+    const hit = under.closest?.('.hit');
     if (hit) select(Number(hit.dataset.i));
   };
   el.addEventListener('pointerdown', pick);
-  el.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') pick(e); });
+  el.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || e.buttons || e.pressure > 0) pick(e); });
   el.addEventListener('keydown', e => {
     const last = cottbusRows().length - 1;
     const to = { ArrowRight: S.selected + 1, ArrowLeft: S.selected - 1, Home: 0, End: last }[e.key];
@@ -424,8 +426,9 @@ new ResizeObserver(() => {
 // ---- First paint: the current home's times as context --------------------------------------------
 
 renderAll();
+const firstDay = new Date(`${LOCAL_DEPARTURE.notBefore}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).replace(',', '');
 const measured = new Date(`${REFERENCE.measured}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 $('#measured').textContent = 'All times are door to door, in minutes. '
-  + `Work and Berlin Hbf: public transport is the fastest connection leaving at ${LOCAL_DEPARTURE.time} on the next working day in the 2027 timetable (VBB planner); bike and walking are OpenStreetMap routes. `
-  + `Cottbus: the fastest public transport trip leaving at ${COTTBUS.departure} on each sample date. `
-  + `The current home's times were measured on ${measured}.`;
+  + `Work and Berlin Hbf: public transport is the fastest connection leaving at ${LOCAL_DEPARTURE.time} or later on ${firstDay}, the first working day of the 2027 timetable, or on the next working day once that date has passed (VBB planner). Bike and walking are OpenStreetMap routes. `
+  + `Cottbus: the fastest public transport trip leaving at ${COTTBUS.departure} or later on each sample date. `
+  + `The current home's times were looked up on ${measured} for the same departures.`;

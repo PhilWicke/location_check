@@ -137,7 +137,7 @@ export function timelineGeometry(rows, { width, window, periods = [], labels = {
   };
 }
 
-/** SVG markup for the step chart. `selected` outlines one sample's span. */
+/** SVG markup for the step chart. `selected` shades one sample's span, behind the lines. */
 export function timelineSvg(g, { selected = -1 } = {}) {
   const { width: W, height: H, plot: P } = g;
   const o = [];
@@ -149,6 +149,8 @@ export function timelineSvg(g, { selected = -1 } = {}) {
     o.push(`<rect class="band" x="${b.x0}" y="${P.y0}" width="${w}" height="${r1(P.y1 - P.y0)}"/>`);
     if (b.est) o.push(`<rect class="band-hatch" x="${b.x0}" y="${P.y0}" width="${w}" height="${r1(P.y1 - P.y0)}" fill="url(#tl-hatch)"/>`);
   }
+  const h = g.hits[selected];
+  if (h) o.push(`<rect class="hl" x="${h.x0}" y="${P.y0}" width="${r1(Math.max(2, h.x1 - h.x0))}" height="${r1(P.y1 - P.y0)}" />`);
   for (const L of g.labels) {
     o.push(`<text class="blab" x="${L.x}" y="${L.y}">${esc(L.text)}</text>`);
     if (L.leader) o.push(`<line class="leader" x1="${L.leader.x}" x2="${L.leader.x}" y1="${L.leader.y1}" y2="${L.leader.y2}"/>`);
@@ -168,8 +170,6 @@ export function timelineSvg(g, { selected = -1 } = {}) {
   for (const d of g.dots) {
     o.push(`<circle class="dot dot-${d.series}${d.est ? ' est' : ''}" cx="${d.x}" cy="${d.y}" r="${d.series === 'new' ? 4 : 3.5}"/>`);
   }
-  const h = g.hits[selected];
-  if (h) o.push(`<rect class="hl" x="${h.x0}" y="${P.y0}" width="${r1(Math.max(2, h.x1 - h.x0))}" height="${r1(P.y1 - P.y0)}" rx="2"/>`);
   for (const t of g.hits) o.push(`<rect class="hit" data-i="${t.i}" x="${t.x0}" y="0" width="${r1(t.x1 - t.x0)}" height="${H}"/>`);
   o.push('</svg>');
   return o.join('');

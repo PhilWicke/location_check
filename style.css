@@ -36,10 +36,10 @@
     --ink: #e6eaf0;
     --ink-2: #aab3c0;
     --ink-3: #8e97a5;
-    --home: #6c7584;
+    --home: #7a8392;
     --line: #2c3441;
-    --band: #1e242e;
-    --band-ink: #4c5563;
+    --band: #262e3a;
+    --band-ink: #5a6372;
     --housing: #232b37;
     --housing-ring: #3a4454;
     --lamp-off: #333b49;
@@ -53,10 +53,10 @@
   --ink: #e6eaf0;
   --ink-2: #aab3c0;
   --ink-3: #8e97a5;
-  --home: #6c7584;
+  --home: #7a8392;
   --line: #2c3441;
-  --band: #1e242e;
-  --band-ink: #4c5563;
+  --band: #262e3a;
+  --band-ink: #5a6372;
   --housing: #232b37;
   --housing-ring: #3a4454;
   --lamp-off: #333b49;
@@ -176,7 +176,6 @@ button, input { font: inherit; color: inherit; }
 .receipt dt { font-size: 15px; color: var(--ink-2); }
 .receipt dd { text-align: right; font-variant-numeric: tabular-nums; }
 .receipt dd b { font-weight: 600; font-size: 22px; white-space: nowrap; }
-.receipt .op { font-weight: 600; font-size: 22px; margin-right: 8px; }
 .receipt .by { display: block; font-size: 14px; color: var(--ink-2); }
 .receipt .sum { border-top: 2px solid var(--ink); padding-top: 10px; }
 .receipt .sum dt { color: var(--ink); font-weight: 600; }
@@ -275,7 +274,7 @@ button, input { font: inherit; color: inherit; }
 .tl-svg .dot.est { fill: var(--page); stroke-width: 2; }
 .tl-svg .dot-ref.est { stroke: var(--home); }
 .tl-svg .dot-new.est { stroke: var(--ink); }
-.tl-svg .hl { fill: none; stroke: var(--ink); stroke-width: 1.5; }
+.tl-svg .hl { fill: var(--ink); fill-opacity: 0.1; stroke: none; }
 .tl-svg .hit { fill: transparent; }
 .tl-hint { margin-top: 6px; font-size: 14px; color: var(--ink-2); }
 .readout { margin-top: 10px; padding: 12px 14px; border-radius: 10px; background: var(--band); max-width: 560px; font-size: 15px; }

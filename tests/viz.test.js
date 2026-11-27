@@ -96,3 +96,9 @@ test('the chart draws with CSS classes only, hollow dots for estimates, a highli
   assert.equal((svg.match(/class="hit"/g) ?? []).length, 4);
   assert.match(svg, /aria-hidden="true"/);
 });
+
+test('the chosen date is a shaded column behind the lines, not an outline on top of them', () => {
+  const svg = timelineSvg(geo(600), { selected: 1 });
+  const hl = svg.indexOf('class="hl"');
+  assert.ok(hl > 0 && hl < svg.indexOf('class="ref-line"') && hl < svg.indexOf('class="new-line"'));
+});

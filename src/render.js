@@ -64,10 +64,9 @@ function verdictHead(id, light, word, reason) {
     </div>`;
 }
 
-/** rows: [{ label, value, by, minus, sum }] */
+/** rows: [{ label, value, by, sum }] */
 function receiptHtml(rows) {
   return `<dl class="receipt">${rows.map(r => `<div class="r-row${r.sum ? ' sum' : ''}"><dt>${esc(r.label)}</dt><dd>`
-    + (r.minus ? '<span class="op" aria-hidden="true">−</span><span class="vh">minus </span>' : '')
     + `<b>${esc(r.value)}</b>${r.by ? `<span class="by">${esc(r.by)}</span>` : ''}</dd></div>`).join('')}</dl>`;
 }
 
@@ -133,7 +132,7 @@ export function localSectionHtml(id, { phase, times = null, ref, failed = [], or
     const best = c.basis === 'best';
     receipt = receiptHtml([
       { label: best ? 'Quickest way from the new address' : `${MODE[c.basis].name} from the new address`, value: mins(c.newMin), by: best ? MODE[c.newMode].by : '' },
-      { label: best ? 'Quickest way from the current home' : `${MODE[c.basis].name} from the current home`, value: mins(c.refMin), by: best ? MODE[c.refMode].by : '', minus: true },
+      { label: best ? 'Quickest way from the current home' : `${MODE[c.basis].name} from the current home`, value: mins(c.refMin), by: best ? MODE[c.refMode].by : '' },
       { label: 'Difference', value: diffText(c.deltaMin), sum: true },
     ]);
     rule = best
@@ -203,9 +202,9 @@ function periodNotes() {
   const of = kind => listJoin(ps.filter(p => p.kind === kind).map(p => fmtRange(p.from, p.to)));
   const note = (key, title, body) => `<li><span class="key ${key}" aria-hidden="true"></span><p><b>${esc(title)}</b><span>${esc(body)}</span></p></li>`;
   return `<ul class="periods">
-      ${note('key--none', 'From 13 Dec 2026, for a year', 'Lübbenau to Cottbus is closed. Every time on this page already includes the detour.')}
+      ${note('key--none', 'From 13 Dec 2026, for a year', 'Lübbenau to Cottbus is closed. Every Cottbus time from 13 Dec 2026 on already includes the detour.')}
       ${note('key--band-est', `Bus: ${of('extended')}`, `Lübben to Calau is closed as well. The times for these weeks are estimates for both addresses: the train to Lübben plus ${COTTBUS.luebben.busMinutes} min by rail replacement bus. The chart draws them as hollow dots.`)}
-      ${note('key--band', `Single track: ${of('tunnel')}`, 'Only one track between Hbf and Südkreuz. The RE20 is not listed as affected.')}
+      ${note('key--band', `Single track: ${of('tunnel')}`, 'Only one track between Hbf and Südkreuz. The RE20, which some trips on this page use, is not listed as affected.')}
       ${note('key--band', `Grünauer Kreuz: ${of('gruenau')}`, 'RE2 and RE7 are affected. The changes are not in the timetable yet, so these dates may get slower.')}
     </ul>`;
 }
@@ -225,7 +224,7 @@ export function cottbusSectionHtml({ phase, rows = [], cmp = null, problem = nul
     reason = reasonText(cmp.deltaMin, t);
     receipt = receiptHtml([
       { label: 'Average trip from the new address', value: mins(cmp.newAvg) },
-      { label: 'Average trip from the current home', value: mins(cmp.refAvg), minus: true },
+      { label: 'Average trip from the current home', value: mins(cmp.refAvg) },
       { label: 'Difference', value: diffText(cmp.deltaMin), sum: true },
     ]);
     const got = rows.filter(r => isNum(r.minutes)).length;
@@ -257,7 +256,7 @@ export function cottbusSectionHtml({ phase, rows = [], cmp = null, problem = nul
       <h3 class="ev-title sc">Door-to-door trip on each sample date</h3>
       ${legend}
       <div class="tl" tabindex="0" role="img" aria-label="${esc(tlLabel)}"></div>
-      <p class="tl-hint">Tap or point at the chart, or focus it and use the arrow keys, to see one date.</p>
+      <p class="tl-hint">Tap or point at the chart, or focus it and use the arrow keys, to see one date. The shaded column marks the date shown below.</p>
       <div class="readout" aria-live="polite"></div>
       ${periodNotes()}
       ${checked ? `<details class="dates"><summary>All ${rows.length} sample dates as a table</summary><div class="table-slot"></div></details>` : ''}
@@ -286,7 +285,7 @@ export function tableHtml(rows, { origin }) {
   const href = esc(mapsUrl(origin, DESTINATIONS.cottbus.mapsQuery, 'transit'));
   return `<table class="dt">
       <caption class="vh">Door-to-door trip to Cottbus Hbf on each sample date</caption>
-      <thead><tr><th scope="col">Date</th><th scope="col" class="num">New address</th><th scope="col" class="num">Current home</th><th scope="col">Difference</th><th scope="col">Main train, new address</th><th scope="col" class="num">Counts for</th><th scope="col"><span class="vh">Map</span></th></tr></thead>
+      <thead><tr><th scope="col">Date</th><th scope="col" class="num">New address</th><th scope="col" class="num">Current home</th><th scope="col">Difference</th><th scope="col">Main train, new address</th><th scope="col" class="num">Counts for</th></tr></thead>
       <tbody>${rows.map(r => {
         const est = r.estimated ? '<span class="est">estimated</span>' : '';
         return `<tr>
@@ -294,11 +293,10 @@ export function tableHtml(rows, { origin }) {
           <td class="num" data-k="New address">${isNum(r.minutes) ? mins(r.minutes) : 'no answer'}${est}</td>
           <td class="num" data-k="Current home">${isNum(r.ref) ? mins(r.ref) : 'not measured'}${est}</td>
           <td class="d-diff" data-k="Difference">${isNum(r.minutes) && isNum(r.ref) ? diffText(r.minutes - r.ref) : ''}</td>
-          <td class="d-train">${esc(train(r))}</td>
+          <td class="d-train" data-k="Main train, new address">${esc(train(r))}</td>
           <td class="num" data-k="Counts for">${r.days} days</td>
-          <td class="d-map"><a href="${href}" target="_blank" rel="noopener">Google Maps${newTab}</a></td>
         </tr>`;
       }).join('')}</tbody>
     </table>
-    <p class="fine">Google Maps opens with today's timetable, not the sample date.</p>`;
+    <p class="fine"><a href="${href}" target="_blank" rel="noopener"><span class="vh">Cottbus route from the new address in </span>Google Maps${newTab}</a> opens with today's timetable, not the sample date.</p>`;
 }
