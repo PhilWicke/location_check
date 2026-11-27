@@ -120,6 +120,24 @@ test('latestOnly marks the older call stale', async () => {
 
 ---
 
+### Task 2b: Cottbus door-to-door light
+
+**Files:**
+- Modify: `src/config.js` (add `DESTINATIONS.cottbus = {id:'cottbus', label:'Cottbus Hbf', lat:51.750989, lon:14.324464, stopId:'900470000', mapsQuery:'Cottbus Hauptbahnhof'}`, `THRESHOLDS.cottbus = {green:5, yellow:15}`, `COTTBUS = {departure:'06:30', results:4, samples:[{date, days, note?}]}`)
+- Create: `src/cottbus.js`
+- Test: `tests/cottbus.test.js`
+
+**Interfaces:**
+- Produces:
+  - `fastestTrip(journeys): {minutes, line, boardAt} | null`: `boardAt` = origin of the first non-walking leg whose `line.product` is `regional` or `express`, with ` (Berlin)`, `Bhf`, `S+U `, `S ` stripped.
+  - `checkCottbus(place, {fetchFn, now, samples}): Promise<{samples: [{date, days, note, minutes|null, line, boardAt}], errors: string[]}>`: only samples whose date is after today's Berlin date; all in parallel.
+  - `compareCottbus(newSamples, refByDate: {[date]: minutes}): {newAvg, refAvg, deltaMin, n} | null`: day-weighted averages over dates present on both sides with numbers; rounded to whole minutes; null when n = 0.
+
+- [ ] Tests: `fastestTrip picks the shortest and names the boarding station`; `checkCottbus skips past dates`; `checkCottbus keeps failed dates as null with an error`; `compareCottbus weights by days and ignores dates missing on either side`.
+- [ ] Implement, `npm test` all PASS, live smoke from two addresses, commit `feat: Cottbus door-to-door light`.
+
+---
+
 ### Task 3: Home reference times
 
 **Files:**
@@ -128,7 +146,7 @@ test('latestOnly marks the older call stale', async () => {
 
 **Interfaces:**
 - Consumes: `checkAddress`.
-- Produces: `reference.js`: `export const REFERENCE = { measured:'2026-11-27', departure:'weekday 08:30', work:{transit, bike, walk}, hbf:{transit, bike, walk} };` (integers only, no address, no coordinates).
+- Produces: `reference.js`: `export const REFERENCE = { measured:'2026-11-27', departure:'weekday 08:30', work:{transit, bike, walk}, hbf:{transit, bike, walk}, cottbus:{'YYYY-MM-DD': minutes, …} };` (integers only, no address, no coordinates; the Cottbus boarding station is not stored either).
 
 - [ ] **Step 1: Write `home.local.txt`** (one line, the home address) and confirm `git check-ignore home.local.txt` prints the path.
 - [ ] **Step 2: Implement `tools/make-reference.js`**: reads `home.local.txt`, runs `checkAddress`, exits non-zero if any of the six times is `null` or `errors` is non-empty, writes `reference.js`. It prints only the minutes, never the matched address.

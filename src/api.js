@@ -49,10 +49,10 @@ function toParams(dest) {
 }
 
 /** Raw journeys from the VBB planner. */
-export async function journeys(from, dest, departureIso, fetchFn = fetch, results = 3) {
+export async function journeys(from, dest, departureIso, fetchFn = fetch, results = 3, extra = {}) {
   const q = new URLSearchParams({
     ...fromParams(from), ...toParams(dest),
-    departure: departureIso, results: String(results), stopovers: 'false', remarks: 'false',
+    departure: departureIso, results: String(results), stopovers: 'false', remarks: 'false', ...extra,
   });
   const data = await getJson(`${ENDPOINTS.bvg}/journeys?${q}`, fetchFn);
   return data.journeys ?? [];

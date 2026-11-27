@@ -6,7 +6,7 @@ Date: 2026-11-27. Status: approved in conversation.
 
 Flat hunting in Berlin. For every candidate flat the owner currently types the
 address into Google Maps several times to compare it with the current home.
-This page does that in one step: type an address, get two traffic lights that
+This page does that in one step: type an address, get three traffic lights that
 say whether the new place is as well located as the current home.
 
 ## Goals
@@ -14,7 +14,7 @@ say whether the new place is as well located as the current home.
 - One input (a Berlin address), one click, results in a few seconds.
 - Travel times from the new address to **work**
   and to **Berlin Hauptbahnhof**, for public transport, bike and walking.
-- Two traffic lights: work (main, large) and Hbf (secondary, smaller).
+- Three traffic lights: work (main, large), Hbf (secondary, smaller), Cottbus Hbf door to door (least weight, smallest).
 - A small table per mode: new time vs. today's time, with the difference.
 - One-click "Open in Google Maps" links for each destination and mode.
 
@@ -58,6 +58,24 @@ say whether the new place is as well located as the current home.
   - Hbf: green ≤ +5 min, yellow ≤ +15 min, red beyond.
   - If one of the two modes fails, the light uses the other and says so; if both fail, the light stays grey with the error.
 - Walking is shown in the table but doesn't drive the lights.
+
+## Third light: Cottbus Hbf (added 2026-11-27)
+
+- Door-to-door public transport from the address to Cottbus Hauptbahnhof (VBB stop `900470000`).
+  The owner asked for DB services; DB's free API (`v6.db.transport.rest`) no longer exists (no DNS record),
+  so the VBB planner stands in (approved). It covers all regional and long-distance trains in Berlin/Brandenburg
+  and already holds the timetable through summer 2027.
+- Track closures over the next 8 months are captured by sampling: fixed weekday dates from Dec 2026 to end of
+  July 2027 (one every two weeks, plus extra dates inside known closure periods). Each sample carries the number
+  of days it stands for; the score is the day-weighted average.
+- Per sample: fastest connection departing from 06:30 Berlin time (results=4), door to door.
+- Like for like: only dates that are still in the future and exist in the home reference are compared.
+- The page shows which line and Berlin station the trip boards at (the planner chooses Ostkreuz, Südkreuz,
+  Hbf, Potsdamer Platz, Königs Wusterhausen etc. itself) and a month-by-month row.
+- Lights: green ≤ +5 min, yellow ≤ +15 min, red beyond. Visually the smallest of the three.
+- Findings that shaped this: from the 13 Dec 2026 timetable the RE2 no longer runs direct from Ostkreuz
+  (107–117 min with a change), while RE20 runs Hbf (tief) – Potsdamer Platz – Südkreuz – BER – Cottbus
+  (99 min from Südkreuz).
 
 ## Left to the builder
 
