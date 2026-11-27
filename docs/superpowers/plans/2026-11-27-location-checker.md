@@ -184,4 +184,4 @@ test('latestOnly marks the older call stale', async () => {
 - [ ] **Step 1:** Re-run the leak check from Task 3 over the whole history: `git log -p | grep -iF -e "$(cut -d' ' -f1 home.local.txt | tr -d ,)" -e "$(grep -oE '[0-9]{5}' home.local.txt)"`. Expected: no output.
 - [ ] **Step 2:** `npm test` all PASS, then `git push -u origin main`.
 - [ ] **Step 3:** Pages needs a one-time switch in the repo settings (no `gh` CLI here): the owner sets Settings → Pages → Source "Deploy from a branch", branch `main`, folder `/ (root)`.
-- [ ] **Step 4:** Verify `https://philwicke.github.io/location_checker/` loads and a live check works.
+- [ ] **Step 4:** Verify `https://philwicke.github.io/location_check/` loads and a live check works.

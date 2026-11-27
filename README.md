@@ -6,7 +6,7 @@ A small page for flat hunting in Berlin. Type an address and it compares the loc
 2. **Berlin Hauptbahnhof**: same three modes, counts for less.
 3. **Cottbus Hbf**, door to door by public transport, averaged over the coming months so track closures count. Counts least.
 
-Live: https://philwicke.github.io/location_checker/
+Live: https://philwicke.github.io/location_check/
 
 The home address is not in this repository. Only the resulting travel times (whole minutes) are stored in `reference.js`.
 The work address isn't either: Work is a point rounded to 3 decimals (a grid of about 100 m) in `src/config.js`, and the Google Maps links open that same point.

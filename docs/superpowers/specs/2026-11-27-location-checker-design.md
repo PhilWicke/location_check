@@ -31,7 +31,7 @@ say whether the new place is as well located as the current home.
 
 ## Constraints
 
-- Static site on GitHub Pages (public repo PhilWicke/location_checker), no build step.
+- Static site on GitHub Pages (public repo PhilWicke/location_check), no build step.
 - Free services only, called directly from the browser (both send `Access-Control-Allow-Origin: *`):
   - Public transport and address lookup: BVG HAFAS via `https://v6.bvg.transport.rest`.
   - Bike and walking: FOSSGIS OSRM, `https://routing.openstreetmap.de/routed-bike` and `/routed-foot`.
